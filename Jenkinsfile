@@ -1,6 +1,14 @@
 pipeline {
     agent any
 
+    triggers { githubPush() }
+
+    options {
+        timestamps()
+        disableConcurrentBuilds()
+        buildDiscarder(logRotator(numToKeepStr: '10'))
+    }
+
     tools {
         jdk 'jdk17'
         nodejs 'node16'
@@ -8,7 +16,7 @@ pipeline {
 
     environment {
         SCANNER_HOME   = tool 'sonar-scanner'
-        // TODO: đổi thành username Docker Hub của nhóm
+        // TODO: đổi thành username Docker Hub của nhóm (hỏi TV4)
         DOCKERHUB_USER = 'your-dockerhub-user'
         IMAGE          = "${DOCKERHUB_USER}/zomato"
     }
@@ -80,6 +88,16 @@ pipeline {
     post {
         always {
             archiveArtifacts artifacts: 'trivyfs.txt, trivy.txt', allowEmptyArchive: true
+        }
+        success {
+            withCredentials([string(credentialsId: 'discord-webhook', variable: 'WEBHOOK')]) {
+                sh '''curl -s -H "Content-Type: application/json" -d "{\\"content\\":\\"THANH CONG: ${JOB_NAME} #${BUILD_NUMBER} - ${BUILD_URL}\\"}" "$WEBHOOK"'''
+            }
+        }
+        failure {
+            withCredentials([string(credentialsId: 'discord-webhook', variable: 'WEBHOOK')]) {
+                sh '''curl -s -H "Content-Type: application/json" -d "{\\"content\\":\\"THAT BAI: ${JOB_NAME} #${BUILD_NUMBER} - ${BUILD_URL}console\\"}" "$WEBHOOK"'''
+            }
         }
     }
 }
