@@ -38,11 +38,13 @@ pipeline {
             }
         }
 
-        stage('Quality Gate') {
+        stage('OWASP FS Scan') {
             steps {
-                timeout(time: 10, unit: 'MINUTES') {
-                    waitForQualityGate abortPipeline: false, credentialsId: 'Sonar-token'
+                withCredentials([string(credentialsId: 'nvd-api-key', variable: 'NVD_KEY')]) {
+                    dependencyCheck additionalArguments: "--scan ./ --disableYarnAudit --disableNodeAudit --format ALL --nvdApiKey ${NVD_KEY}",
+                                    odcInstallation: 'DP-Check'
                 }
+                dependencyCheckPublisher pattern: '**/dependency-check-report.xml'
             }
         }
 
@@ -58,7 +60,10 @@ pipeline {
         }
 
         stage('Trivy FS Scan') {
-            steps { sh 'trivy fs . > trivyfs.txt' }
+            steps {
+                sh 'trivy fs --severity HIGH,CRITICAL --format json -o trivyfs.json . || true'
+                sh 'trivy fs --severity HIGH,CRITICAL . > trivyfs.txt || true'
+            }
         }
 
         stage('Docker Build & Push') {
@@ -74,7 +79,10 @@ pipeline {
         }
 
         stage('Trivy Image Scan') {
-            steps { sh "trivy image ${IMAGE}:latest > trivy.txt" }
+            steps {
+                sh "trivy image --severity HIGH,CRITICAL --format json -o trivyimage.json ${IMAGE}:latest || true"
+                sh "trivy image --severity HIGH,CRITICAL ${IMAGE}:latest > trivy.txt || true"
+            }
         }
 
         stage('Deploy to container') {
@@ -87,7 +95,7 @@ pipeline {
 
     post {
         always {
-            archiveArtifacts artifacts: 'trivyfs.txt, trivy.txt', allowEmptyArchive: true
+            archiveArtifacts artifacts: 'trivy*.txt, trivy*.json, dependency-check-report.*', allowEmptyArchive: true
         }
         success {
             withCredentials([string(credentialsId: 'discord-webhook', variable: 'WEBHOOK')]) {
