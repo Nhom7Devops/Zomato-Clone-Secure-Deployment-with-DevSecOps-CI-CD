@@ -1,18 +1,24 @@
-FROM node:16-alpine AS builder
+FROM node:20-alpine AS builder
 WORKDIR /app
-ENV SKIP_PREFLIGHT_CHECK=true
 COPY package*.json ./
-RUN npm install
-RUN rm -rf node_modules/eslint \
- && mkdir -p node_modules/eslint-plugin-flowtype/node_modules \
- && cp -r node_modules/react-scripts/node_modules/eslint node_modules/eslint-plugin-flowtype/node_modules/eslint \
- && ln -s /app/node_modules/sass node_modules/node-sass
+RUN npm ci
 COPY . .
 RUN npm run build
 
-FROM node:16-alpine
+FROM node:20-alpine
 WORKDIR /app
-RUN npm install -g serve && npm cache clean --force
+RUN apk upgrade --no-cache \
+  && npm install -g serve \
+  && npm cache clean --force \
+  && rm -rf /usr/local/lib/node_modules/npm \
+  /usr/local/lib/node_modules/corepack \
+  /usr/local/bin/npm \
+  /usr/local/bin/npx \
+  /usr/local/bin/corepack \
+  /usr/local/bin/yarn \
+  /usr/local/bin/yarnpkg \
+  /opt/yarn-v* \
+  /root/.npm
 COPY --from=builder --chown=node:node /app/build ./build
 USER node
 EXPOSE 3000
