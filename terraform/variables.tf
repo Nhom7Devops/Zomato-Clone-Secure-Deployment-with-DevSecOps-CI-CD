@@ -44,6 +44,7 @@ variable "app_ports" {
     prometheus    = 9090
     grafana       = 3001
     node_exporter = 9100
+    k8s_app       = 30080
   }
 }
 
