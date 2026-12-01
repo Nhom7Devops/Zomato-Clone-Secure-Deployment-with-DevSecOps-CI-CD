@@ -22,5 +22,6 @@ output "urls" {
     prometheus    = "http://${aws_eip.this.public_ip}:9090"
     grafana       = "http://${aws_eip.this.public_ip}:3001"
     node_exporter = "http://${aws_eip.this.public_ip}:9100/metrics"
+    k8s_app       = "http://${aws_eip.this.public_ip}:30080"
   }
 }
