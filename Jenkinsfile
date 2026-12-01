@@ -91,6 +91,14 @@ pipeline {
                 sh "docker run -d --name zomato --restart unless-stopped -p 3000:3000 ${IMAGE}:latest"
             }
         }
+
+        stage('Deploy to Kubernetes') {
+            steps {
+                sh 'kubectl apply -f k8s/'
+                sh "kubectl set image deployment/zomato-deployment zomato=${IMAGE}:${BUILD_NUMBER} -n zomato"
+                sh 'kubectl rollout status deployment/zomato-deployment -n zomato --timeout=120s'
+            }
+        }
     }
 
     post {
