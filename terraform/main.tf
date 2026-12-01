@@ -118,6 +118,16 @@ resource "aws_instance" "this" {
   }
 }
 
+# Elastic IP: giữ IP cố định khi Stop/Start EC2 (URL, webhook không phải sửa lại)
+resource "aws_eip" "this" {
+  instance = aws_instance.this.id
+  domain   = "vpc"
+
+  tags = {
+    Name = "${var.project_name}-eip"
+  }
+}
+
 # ---------------------------------------------------------------------------
 # Quản lý chi phí: cảnh báo qua email khi chi phí vượt 80% / 100% ngưỡng
 # ---------------------------------------------------------------------------
