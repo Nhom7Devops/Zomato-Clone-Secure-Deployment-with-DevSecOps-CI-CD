@@ -51,10 +51,9 @@ pipeline {
 
         stage('OWASP FS Scan') {
             steps {
-                withCredentials([string(credentialsId: 'nvd-api-key', variable: 'NVD_KEY')]) {
-                    dependencyCheck additionalArguments: "--scan ./ --disableYarnAudit --disableNodeAudit --format ALL --nvdApiKey ${NVD_KEY}",
-                                    odcInstallation: 'DP-Check'
-                }
+                dependencyCheck additionalArguments: '--scan ./ --disableYarnAudit --disableNodeAudit --format ALL',
+                                odcInstallation: 'DP-Check',
+                                nvdCredentialsId: 'nvd-api-key'
                 dependencyCheckPublisher pattern: '**/dependency-check-report.xml'
             }
         }
