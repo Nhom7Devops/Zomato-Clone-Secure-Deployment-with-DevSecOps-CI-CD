@@ -16,8 +16,7 @@ pipeline {
 
     environment {
         SCANNER_HOME   = tool 'sonar-scanner'
-        // TODO: đổi thành username Docker Hub của nhóm (hỏi TV4)
-        DOCKERHUB_USER = 'your-dockerhub-user'
+        DOCKERHUB_USER = 'iamduy06'
         IMAGE          = "${DOCKERHUB_USER}/zomato"
     }
 
@@ -89,7 +88,7 @@ pipeline {
         stage('Deploy to container') {
             steps {
                 sh 'docker rm -f zomato || true'
-                sh "docker run -d --name zomato -p 3000:3000 ${IMAGE}:latest"
+                sh "docker run -d --name zomato --restart unless-stopped -p 3000:3000 ${IMAGE}:latest"
             }
         }
     }
