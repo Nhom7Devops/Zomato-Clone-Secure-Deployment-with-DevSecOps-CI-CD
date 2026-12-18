@@ -106,9 +106,9 @@
 
 | Thao tác | Lời thoại |
 |---|---|
-| Mở [terraform/main.tf](../terraform/main.tf), cuộn qua `aws_instance`, `aws_security_group` | > Phần hạ tầng em viết bằng Terraform, theo hướng Infrastructure as Code. File `main.tf` tạo máy EC2 Ubuntu 22.04 loại t2.large, ổ 30GB mã hóa, bật IMDSv2. |
+| Mở [terraform/main.tf](../terraform/main.tf), cuộn qua `aws_instance`, `aws_security_group` | > Phần hạ tầng em viết bằng Terraform, theo hướng Infrastructure as Code. File `main.tf` tạo máy EC2 Ubuntu 22.04 loại m7i-flex.large (2 vCPU, 8GB RAM), ổ 30GB mã hóa, bật IMDSv2. Ban đầu nhóm định dùng t2.large, nhưng tài khoản AWS gói Free không cho chạy loại này nên nhóm đổi sang m7i-flex.large có cấu hình tương đương, chỉ cần sửa một dòng trong `terraform.tfvars`. |
 | Chỉ vào khối `dynamic "ingress"` rồi mở [variables.tf](../terraform/variables.tf) phần `app_ports` | > Security Group mở các cổng cần thiết: 8080 cho Jenkins, 9000 SonarQube, 3000 app, 30080 app trên Kubernetes, 9090 Prometheus, 3001 Grafana. |
-| Chỉ vào `aws_key_pair`, `aws_eip`, `aws_budgets_budget` | > Terraform cũng tự sinh key SSH, gắn Elastic IP để IP không đổi khi tắt bật máy, và tạo AWS Budget gửi email cảnh báo khi chi phí vượt 80%. |
+| Chỉ vào `aws_key_pair`, `aws_eip`, `aws_budgets_budget` | > Terraform cũng tự sinh key SSH, gắn Elastic IP để IP không đổi khi tắt bật máy, và có sẵn khối AWS Budget gửi email cảnh báo khi chi phí vượt 80%. Khối này chỉ được tạo khi điền `budget_email` trong `terraform.tfvars`; lab demo này để trống nên chưa bật. |
 | Mở [user_data.sh.tftpl](../terraform/user_data.sh.tftpl) | > Điểm quan trọng là `user_data`: khi máy khởi động lần đầu, nó tự clone repo và chạy các script cài Jenkins, Docker, SonarQube, Trivy, Prometheus và Grafana. Chỉ một lệnh `terraform apply` là có đủ môi trường. |
 
 **Màn hình 2 – Terminal local**
@@ -288,7 +288,7 @@ Bấm vào link trong tin nhắn → mở đúng trang build trên Jenkins.
 > Đây là truy vấn PromQL tính phần trăm CPU đang dùng.
 
 **Màn hình 3 – Grafana → folder *DevSecOps* → Node Exporter Full**
-> Grafana được cài sẵn datasource và dashboard bằng provisioning, không phải cấu hình tay. Trên dashboard Node Exporter Full, các bạn thấy CPU và RAM tăng vọt đúng lúc pipeline đang build Docker image và quét OWASP. Số liệu này giúp nhóm quyết định chọn loại máy t2.large và thêm swap 2GB, vì Jenkins, SonarQube và k3s cùng chạy trên một máy rất tốn RAM.
+> Grafana được cài sẵn datasource và dashboard bằng provisioning, không phải cấu hình tay. Trên dashboard Node Exporter Full, các bạn thấy CPU và RAM tăng vọt đúng lúc pipeline đang build Docker image và quét OWASP. Số liệu này giúp nhóm quyết định chọn máy 8GB RAM (m7i-flex.large) và thêm swap 2GB, vì Jenkins, SonarQube và k3s cùng chạy trên một máy rất tốn RAM.
 
 Chỉ vào panel CPU Busy, RAM Used, Disk.
 
