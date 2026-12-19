@@ -116,6 +116,11 @@ resource "aws_instance" "this" {
   tags = {
     Name = "${var.project_name}-server"
   }
+
+  # Ubuntu ra AMI mới định kỳ (most_recent = true) -> không để Terraform đòi tạo lại EC2
+  lifecycle {
+    ignore_changes = [ami]
+  }
 }
 
 # Elastic IP: giữ IP cố định khi Stop/Start EC2 (URL, webhook không phải sửa lại)

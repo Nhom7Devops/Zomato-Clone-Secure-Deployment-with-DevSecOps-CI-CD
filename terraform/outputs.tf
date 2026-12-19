@@ -25,3 +25,15 @@ output "urls" {
     k8s_app       = "http://${aws_eip.this.public_ip}:30080"
   }
 }
+
+locals {
+  domain = var.domain != "" ? var.domain : "${replace(aws_eip.this.public_ip, ".", "-")}.sslip.io"
+}
+
+output "https_urls" {
+  description = "Địa chỉ HTTPS của 2 bản web Zomato qua Caddy (chạy scripts/https.sh trên EC2 để bật)"
+  value = {
+    app     = "https://zomato.${local.domain}"
+    k8s_app = "https://k8s.${local.domain}"
+  }
+}

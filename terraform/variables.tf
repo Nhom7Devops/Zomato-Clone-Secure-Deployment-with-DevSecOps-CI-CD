@@ -38,6 +38,8 @@ variable "app_ports" {
   description = "Các cổng TCP mở ra ngoài (ngoài cổng 22)"
   type        = map(number)
   default = {
+    http          = 80  # Caddy: Let's Encrypt xác thực + chuyển hướng sang HTTPS
+    https         = 443 # Caddy: HTTPS cho mọi dịch vụ
     jenkins       = 8080
     sonarqube     = 9000
     app           = 3000
@@ -82,4 +84,10 @@ variable "budget_limit_usd" {
   description = "Ngưỡng chi phí hàng tháng (USD) để gửi cảnh báo"
   type        = number
   default     = 20
+}
+
+variable "domain" {
+  description = "Tên miền gốc cho HTTPS (vd zomato.example.com). Để trống => <ip>.sslip.io miễn phí"
+  type        = string
+  default     = ""
 }

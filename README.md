@@ -122,6 +122,17 @@ Mở `http://<IP>:8080` → Install suggested plugins → tạo user admin (tạ
 | Prometheus | `http://<IP>:9090/targets` |
 | Grafana | `http://<IP>:3001` (`admin/admin`) – thư mục dashboard *DevSecOps* |
 
+### 8. HTTPS và tên miền
+
+Trên EC2 chạy `sudo bash scripts/https.sh` để cài **Caddy** làm reverse proxy HTTPS cho 2 link web Zomato. Jenkins, SonarQube, Grafana, Prometheus vẫn dùng `http://<IP>:<cổng>` như mục 7. Caddy tự xin và tự gia hạn chứng chỉ Let's Encrypt. Tên miền dùng **sslip.io** (miễn phí, `x-x-x-x.sslip.io` tự trỏ về IP `x.x.x.x`). Security Group đã mở cổng 80/443. Danh sách địa chỉ: `terraform output https_urls`.
+
+| Dịch vụ | Địa chỉ HTTPS |
+|---|---|
+| App (Docker) | `https://zomato.<ip-gạch-ngang>.sslip.io` |
+| App (Kubernetes) | `https://k8s.<ip-gạch-ngang>.sslip.io` |
+
+Có tên miền riêng: tạo bản ghi DNS `A` cho `@` và `*` trỏ về Elastic IP, rồi chạy `sudo bash scripts/https.sh tenmien.com` và đặt `domain = "tenmien.com"` trong `terraform.tfvars`.
+
 Báo cáo quét nằm trong *Artifacts* của mỗi build: `trivyfs.txt`, `trivyfs.json`, `trivy.txt`, `trivyimage.json`, `dependency-check-report.*`.
 
 > ⚠️ Xong việc nhớ **Stop EC2** cuối ngày (Elastic IP giữ nguyên IP) và `terraform destroy` khi kết thúc đồ án để không bị tính phí.
