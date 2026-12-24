@@ -1,5 +1,5 @@
 # ---------------------------------------------------------------------------
-# AMI Ubuntu 22.04 (Jammy) mới nhất của Canonical
+# AMI Ubuntu 22.04 (Jammy)
 # ---------------------------------------------------------------------------
 data "aws_ami" "ubuntu" {
   most_recent = true
@@ -16,7 +16,6 @@ data "aws_ami" "ubuntu" {
   }
 }
 
-# Dùng VPC mặc định cho đơn giản (tài khoản AWS nào cũng có sẵn)
 data "aws_vpc" "default" {
   default = true
 }
@@ -130,33 +129,5 @@ resource "aws_eip" "this" {
 
   tags = {
     Name = "${var.project_name}-eip"
-  }
-}
-
-# ---------------------------------------------------------------------------
-# Quản lý chi phí: cảnh báo qua email khi chi phí vượt 80% / 100% ngưỡng
-# ---------------------------------------------------------------------------
-resource "aws_budgets_budget" "monthly" {
-  count        = var.budget_email == "" ? 0 : 1
-  name         = "${var.project_name}-monthly"
-  budget_type  = "COST"
-  limit_amount = tostring(var.budget_limit_usd)
-  limit_unit   = "USD"
-  time_unit    = "MONTHLY"
-
-  notification {
-    comparison_operator        = "GREATER_THAN"
-    threshold                  = 80
-    threshold_type             = "PERCENTAGE"
-    notification_type          = "ACTUAL"
-    subscriber_email_addresses = [var.budget_email]
-  }
-
-  notification {
-    comparison_operator        = "GREATER_THAN"
-    threshold                  = 100
-    threshold_type             = "PERCENTAGE"
-    notification_type          = "FORECASTED"
-    subscriber_email_addresses = [var.budget_email]
   }
 }
