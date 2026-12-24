@@ -13,7 +13,7 @@ variable "project_name" {
 variable "instance_type" {
   description = "Loại EC2 (Jenkins + SonarQube + Docker cần >= 8GB RAM)"
   type        = string
-  default     = "t2.large"
+  default     = "m7i-flex.large"
 }
 
 variable "root_volume_size" {
@@ -72,22 +72,4 @@ variable "install_tools" {
   description = "true => user_data tự cài Jenkins, Docker + SonarQube, Trivy, Prometheus, Grafana"
   type        = bool
   default     = true
-}
-
-variable "budget_email" {
-  description = "Email nhận cảnh báo chi phí AWS Budgets. Để trống => không tạo budget"
-  type        = string
-  default     = ""
-}
-
-variable "budget_limit_usd" {
-  description = "Ngưỡng chi phí hàng tháng (USD) để gửi cảnh báo"
-  type        = number
-  default     = 20
-}
-
-variable "domain" {
-  description = "Tên miền gốc cho HTTPS (vd zomato.example.com). Để trống => <ip>.sslip.io miễn phí"
-  type        = string
-  default     = ""
 }
