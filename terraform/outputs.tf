@@ -13,16 +13,19 @@ output "ssh_command" {
   value       = local.generate_key ? "ssh -i ${var.project_name}-key.pem ubuntu@${aws_eip.this.public_ip}" : "ssh ubuntu@${aws_eip.this.public_ip}"
 }
 
+output "prometheus_tunnel_command" {
+  description = "Cổng 9090 không mở ra ngoài: chạy lệnh này rồi mở http://localhost:9090"
+  value       = "${local.generate_key ? "ssh -i ${var.project_name}-key.pem" : "ssh"} -L 9090:localhost:9090 ubuntu@${aws_eip.this.public_ip}"
+}
+
 output "urls" {
   description = "Địa chỉ các dịch vụ"
   value = {
-    jenkins       = "http://${aws_eip.this.public_ip}:8080"
-    sonarqube     = "http://${aws_eip.this.public_ip}:9000"
-    app           = "http://${aws_eip.this.public_ip}:3000"
-    prometheus    = "http://${aws_eip.this.public_ip}:9090"
-    grafana       = "http://${aws_eip.this.public_ip}:3001"
-    node_exporter = "http://${aws_eip.this.public_ip}:9100/metrics"
-    k8s_app       = "http://${aws_eip.this.public_ip}:30080"
+    jenkins   = "http://${aws_eip.this.public_ip}:8080"
+    sonarqube = "http://${aws_eip.this.public_ip}:9000"
+    app       = "http://${aws_eip.this.public_ip}:3000"
+    grafana   = "http://${aws_eip.this.public_ip}:3001"
+    k8s_app   = "http://${aws_eip.this.public_ip}:30080"
   }
 }
 

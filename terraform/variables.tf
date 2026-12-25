@@ -29,24 +29,23 @@ variable "ssh_cidr" {
 }
 
 variable "allowed_cidr" {
-  description = "Dải IP được phép truy cập các cổng web (Jenkins, SonarQube, App, Prometheus, Grafana...)"
+  description = "Dải IP được phép truy cập các cổng web (Jenkins, SonarQube, App, Grafana...)"
   type        = string
   default     = "0.0.0.0/0"
 }
 
 variable "app_ports" {
+  # Prometheus (9090) và Node Exporter (9100) không có xác thực -> không mở, xem qua SSH tunnel
   description = "Các cổng TCP mở ra ngoài (ngoài cổng 22)"
   type        = map(number)
   default = {
-    http          = 80  # Caddy: Let's Encrypt xác thực + chuyển hướng sang HTTPS
-    https         = 443 # Caddy: HTTPS cho mọi dịch vụ
-    jenkins       = 8080
-    sonarqube     = 9000
-    app           = 3000
-    prometheus    = 9090
-    grafana       = 3001
-    node_exporter = 9100
-    k8s_app       = 30080
+    http      = 80  # Caddy: Let's Encrypt xác thực + chuyển hướng sang HTTPS
+    https     = 443 # Caddy: HTTPS cho mọi dịch vụ
+    jenkins   = 8080
+    sonarqube = 9000
+    app       = 3000
+    grafana   = 3001
+    k8s_app   = 30080
   }
 }
 

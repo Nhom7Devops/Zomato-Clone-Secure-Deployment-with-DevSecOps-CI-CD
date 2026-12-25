@@ -37,7 +37,7 @@ sudo bash monitoring/install-monitoring.sh
 1. Jenkins → *Manage Jenkins → Plugins → Available* → cài **Prometheus metrics** → restart Jenkins.
 2. (Tuỳ chọn) *Manage Jenkins → System → Prometheus*: giữ path `prometheus`, bỏ chọn *Enable authentication for prometheus end-point* (mặc định đã tắt).
 3. Kiểm tra: `curl -s http://localhost:8080/prometheus/ | head`
-4. Mở `http://<IP>:9090/targets` → cả 3 target `prometheus`, `node_exporter`, `jenkins` phải **UP**.
+4. Mở SSH tunnel `ssh -i zomato-devsecops-key.pem -L 9090:localhost:9090 ubuntu@<IP>` rồi vào `http://localhost:9090/targets` → cả 3 target `prometheus`, `node_exporter`, `jenkins` phải **UP**.
 
 Sau khi sửa `prometheus.yml`:
 
@@ -90,6 +90,6 @@ Lưu vào `docs/images/monitoring/`:
 |---|---|
 | Target `jenkins` DOWN, lỗi 404 | Chưa cài plugin Prometheus metrics hoặc Jenkins chưa restart |
 | Target `jenkins` DOWN, lỗi 403 | Bật *Enable authentication* trong plugin → tắt đi |
-| Không vào được `:3001` / `:9090` | Kiểm tra Security Group, `sudo systemctl status grafana-server prometheus` |
+| Không vào được `:3001` / `:9090` | `:3001`: kiểm tra Security Group. `:9090`: không mở ra ngoài, phải dùng SSH tunnel. Kiểm tra service: `sudo systemctl status grafana-server prometheus` |
 | Dashboard trống "No data" | Chọn đúng datasource *Prometheus*, chỉnh time range *Last 15 minutes* |
 | Log | `journalctl -u prometheus -f`, `journalctl -u grafana-server -f` |
