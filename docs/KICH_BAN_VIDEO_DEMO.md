@@ -40,7 +40,7 @@
 | 4 | Docker Hub `hub.docker.com/r/iamduy06/zomato/tags` |
 | 5 | App Docker `http://<IP>:3000` |
 | 6 | App K8s `http://<IP>:30080` |
-| 7 | Prometheus `http://<IP>:9090/targets` |
+| 7 | Prometheus `http://localhost:9090/targets` (mở sẵn SSH tunnel `ssh -i zomato-devsecops-key.pem -L 9090:localhost:9090 ubuntu@<IP>`) |
 | 8 | Grafana `http://<IP>:3001` → folder *DevSecOps* |
 | 9 | Discord (kênh nhận thông báo) |
 | 10 | AWS Console → EC2 (region `ap-southeast-1`) |
@@ -107,7 +107,7 @@
 | Thao tác | Lời thoại |
 |---|---|
 | Mở [terraform/main.tf](../terraform/main.tf), cuộn qua `aws_instance`, `aws_security_group` | > Phần hạ tầng em viết bằng Terraform, theo hướng Infrastructure as Code. File `main.tf` tạo máy EC2 Ubuntu 22.04 loại t2.large, ổ 30GB mã hóa, bật IMDSv2. |
-| Chỉ vào khối `dynamic "ingress"` rồi mở [variables.tf](../terraform/variables.tf) phần `app_ports` | > Security Group mở các cổng cần thiết: 8080 cho Jenkins, 9000 SonarQube, 3000 app, 30080 app trên Kubernetes, 9090 Prometheus, 3001 Grafana. |
+| Chỉ vào khối `dynamic "ingress"` rồi mở [variables.tf](../terraform/variables.tf) phần `app_ports` | > Security Group mở các cổng cần thiết: 8080 cho Jenkins, 9000 SonarQube, 3000 app, 30080 app trên Kubernetes, 3001 Grafana. Prometheus và Node Exporter không mở ra Internet, chỉ truy cập qua SSH tunnel. |
 | Chỉ vào `aws_key_pair`, `aws_eip`, `aws_budgets_budget` | > Terraform cũng tự sinh key SSH, gắn Elastic IP để IP không đổi khi tắt bật máy, và tạo AWS Budget gửi email cảnh báo khi chi phí vượt 80%. |
 | Mở [user_data.sh.tftpl](../terraform/user_data.sh.tftpl) | > Điểm quan trọng là `user_data`: khi máy khởi động lần đầu, nó tự clone repo và chạy các script cài Jenkins, Docker, SonarQube, Trivy, Prometheus và Grafana. Chỉ một lệnh `terraform apply` là có đủ môi trường. |
 

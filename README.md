@@ -60,7 +60,7 @@ terraform output urls
 
 **Cách 2 – Tạo tay.**
 - Ubuntu 22.04, **t2.large**, ổ 30GB.
-- Security Group inbound: `22`, `8080` (Jenkins), `9000` (SonarQube), `3000` (App), `9090` (Prometheus), `3001` (Grafana), `9100` (Node Exporter), `30080` (App trên k8s).
+- Security Group inbound: `22`, `8080` (Jenkins), `9000` (SonarQube), `3000` (App), `3001` (Grafana), `30080` (App trên k8s). Không mở `9090` (Prometheus) và `9100` (Node Exporter).
 - Cài công cụ:
   ```bash
   git clone <URL_REPO_NHÓM> && cd zomato-devsecops
@@ -119,12 +119,12 @@ Mở `http://<IP>:8080` → Install suggested plugins → tạo user admin (tạ
 | App (Kubernetes) | `http://<IP>:30080` · `kubectl get pods,svc -n zomato` |
 | Jenkins | `http://<IP>:8080` |
 | SonarQube | `http://<IP>:9000` – project `zomato` |
-| Prometheus | `http://<IP>:9090/targets` |
+| Prometheus | `http://localhost:9090/targets` qua SSH tunnel: `ssh -i zomato-devsecops-key.pem -L 9090:localhost:9090 ubuntu@<IP>` |
 | Grafana | `http://<IP>:3001` (`admin/admin`) – thư mục dashboard *DevSecOps* |
 
 ### 8. HTTPS và tên miền
 
-Trên EC2 chạy `sudo bash scripts/https.sh` để cài **Caddy** làm reverse proxy HTTPS cho 2 link web Zomato. Jenkins, SonarQube, Grafana, Prometheus vẫn dùng `http://<IP>:<cổng>` như mục 7. Caddy tự xin và tự gia hạn chứng chỉ Let's Encrypt. Tên miền dùng **sslip.io** (miễn phí, `x-x-x-x.sslip.io` tự trỏ về IP `x.x.x.x`). Security Group đã mở cổng 80/443. Danh sách địa chỉ: `terraform output https_urls`.
+Trên EC2 chạy `sudo bash scripts/https.sh` để cài **Caddy** làm reverse proxy HTTPS cho 2 link web Zomato. Jenkins, SonarQube, Grafana vẫn dùng `http://<IP>:<cổng>` như mục 7. Caddy tự xin và tự gia hạn chứng chỉ Let's Encrypt. Tên miền dùng **sslip.io** (miễn phí, `x-x-x-x.sslip.io` tự trỏ về IP `x.x.x.x`). Security Group đã mở cổng 80/443. Danh sách địa chỉ: `terraform output https_urls`.
 
 | Dịch vụ | Địa chỉ HTTPS |
 |---|---|

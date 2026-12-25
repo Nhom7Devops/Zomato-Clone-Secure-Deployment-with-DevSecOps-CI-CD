@@ -7,7 +7,7 @@ Tạo **1 EC2 Ubuntu 22.04 (`t2.large`, 30GB gp3)** trong VPC mặc định, kè
 | Tài nguyên | Mô tả |
 |---|---|
 | `aws_instance.this` | EC2 Ubuntu 22.04, ổ 30GB mã hoá, bắt buộc IMDSv2 |
-| `aws_security_group.this` | Mở `22` (SSH), `8080` Jenkins, `9000` SonarQube, `3000` App, `9090` Prometheus, `3001` Grafana, `9100` Node Exporter |
+| `aws_security_group.this` | Mở `22` (SSH), `8080` Jenkins, `9000` SonarQube, `3000` App, `3001` Grafana, `30080` App trên k8s, `80`/`443` HTTPS. Không mở `9090` Prometheus và `9100` Node Exporter (xem Prometheus qua SSH tunnel: `terraform output prometheus_tunnel_command`) |
 | `aws_key_pair.this` | Dùng public key có sẵn, hoặc tự sinh → lưu `zomato-devsecops-key.pem` |
 | `aws_budgets_budget.monthly` | (tuỳ chọn) gửi email khi chi phí vượt ngưỡng |
 
