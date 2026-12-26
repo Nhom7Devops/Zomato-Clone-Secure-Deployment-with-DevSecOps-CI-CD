@@ -124,12 +124,12 @@ Thứ tự sync wave trong Argo CD:
 | Wave | Application |
 |---|---|
 | 0 | `kyverno`, `external-secrets` |
-| 1 | `kyverno-policies`, `external-secrets-config` |
+| 1 | `kyverno-policies` |
 | 2 | `zomato-dev` |
 | 3 | `monitoring` |
 | 4 | `blackbox`, `monitoring-config`, `loki`, `tempo` |
 | 5 | `alloy`, `falco` |
-| 6 | `zomato-prod` |
+| 6 | `zomato-prod`, `external-secrets-config` |
 
 ### 3.4. Các lớp bảo mật
 
