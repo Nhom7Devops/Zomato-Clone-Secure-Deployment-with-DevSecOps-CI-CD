@@ -13,7 +13,7 @@ resource "aws_security_group" "k8s" {
     from_port   = 22
     to_port     = 22
     protocol    = "tcp"
-    cidr_blocks = [var.ssh_cidr]
+    cidr_blocks = [for c in split(",", var.ssh_cidr) : trimspace(c)]
   }
 
   dynamic "ingress" {

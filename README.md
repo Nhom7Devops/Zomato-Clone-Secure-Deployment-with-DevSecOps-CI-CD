@@ -36,13 +36,14 @@ Nguồn app: [NotHarshhaa/Zomato-Clone](https://github.com/NotHarshhaa/Zomato-Cl
 | `Dockerfile` | Multi-stage, chạy bằng user `node`, phục vụ bản build tĩnh ở cổng 3000 |
 | `Jenkinsfile` | Pipeline CI |
 | `.trivyignore.yaml` | Cảnh báo cấu hình được chấp nhận, kèm lý do |
+| `dependency-check-suppressions.xml` | Cảnh báo sai của OWASP, kèm lý do |
 | `scripts/` | Cài công cụ trên 2 máy, phát hành GitOps, kiểm tra manifest |
 | `terraform/` | Hạ tầng AWS ([hướng dẫn](terraform/README.md)) |
 | `k8s/` | Kustomize dev/prod, Application của Argo CD, Kyverno, giám sát ([hướng dẫn](k8s/README.md)) |
 | `monitoring/` | Node Exporter cho máy CI, hướng dẫn giám sát ([hướng dẫn](monitoring/README.md)) |
 | `docs/KIEM_THU.md` | Kịch bản kiểm thử |
 | `docs/BAO_CAO.md` | Bản nháp báo cáo |
-| `security-report.md` | Kết quả quét bảo mật (build #17, trước khi chuyển sang GitOps) |
+| `security-report.md` | Kết quả quét bảo mật |
 
 **Hai nhánh quan trọng:** `master` chứa mã nguồn và manifest gốc, sửa qua Pull Request. `gitops` do Jenkins ghi, Argo CD đọc; chỉ sửa tay khi rollback.
 
@@ -79,7 +80,7 @@ Plugin: Eclipse Temurin Installer, SonarQube Scanner, NodeJS, OWASP Dependency-C
 | Loại | Tên | Cấu hình |
 |---|---|---|
 | JDK | `jdk17` | Install from adoptium.net – jdk-17 |
-| NodeJS | `node16` | NodeJS 16.x |
+| NodeJS | `node16` | NodeJS 16.x (chỉ cho sonar-scanner; lint và test chạy trong container `node:24-alpine`) |
 | SonarQube Scanner | `sonar-scanner` | latest |
 | Dependency-Check | `DP-Check` | Install from github.com |
 | Docker | `docker` | latest |
@@ -107,7 +108,7 @@ SonarQube: `http://<IP_CI>:9000` (`admin/admin`, đổi mật khẩu) → tạo 
 5. Tắt job Pipeline cũ `zomato` để không phát hành hai lần.
 6. Sau lần chạy PR đầu tiên: GitHub *Settings → Rules* của `master` → *Require status checks* → chọn check `continuous-integration/jenkins/pr-merge`. Từ đây PR không đạt thì không merge được. **Không** đặt rule cho nhánh `gitops`, vì Jenkins cần push vào đó.
 
-Build `master` đầu tiên sẽ tạo nhánh `gitops`. Lần đầu OWASP tải dữ liệu NVD mất 10–30 phút.
+Build `master` đầu tiên sẽ tạo nhánh `gitops`. Lần đầu OWASP tải dữ liệu NVD mất 10–30 phút. Sau đó, sáng thứ Hai hằng tuần `master` được build lại để lấy bản vá mới; dev tự cập nhật, prod vẫn chờ SYNC.
 
 ### 5. Kiểm tra cụm và phát hành
 

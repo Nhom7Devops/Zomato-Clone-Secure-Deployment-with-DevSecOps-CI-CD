@@ -94,7 +94,7 @@ Nhóm chọn nhánh riêng thay vì repository riêng, vì chỉ có một ứng
 | Mã nguồn | Gitleaks, SonarQube, review bắt buộc | Lộ secret, lỗi trong mã |
 | Phụ thuộc, image | Trivy chặn, image cố định bằng digest | CVE đã biết, image bị thay |
 | CI | Không có kubeconfig; PR từ fork không được chạy | Chiếm cụm qua Jenkins |
-| Cụm | Kyverno chặn; AppProject giới hạn namespace | Pod nguy hiểm, triển khai sai chỗ |
+| Cụm | Kyverno chặn; AppProject giới hạn namespace; NetworkPolicy tách dev và prod | Pod nguy hiểm, triển khai sai chỗ, lây lan giữa hai môi trường |
 | Container | Không chạy root, hệ thống file chỉ đọc, bỏ mọi capability | Leo thang đặc quyền |
 | Truy cập quản trị | SSH tunnel, không mở cổng | Dò quét trang quản trị |
 | Secret | Jenkins Credentials, Kubernetes Secret tạo ngoài Git | Secret trong Git |
@@ -125,7 +125,7 @@ Nhóm chọn nhánh riêng thay vì repository riêng, vì chỉ có một ứng
 
 ### 4.3. Kết quả kiểm thử
 
-[Bảng kết quả 11 kịch bản từ `docs/KIEM_THU.md`, mỗi kịch bản một ảnh]
+[Bảng kết quả 12 kịch bản từ `docs/KIEM_THU.md`, mỗi kịch bản một ảnh]
 
 ### 4.4. So sánh trước và sau
 
@@ -135,7 +135,7 @@ Nhóm chọn nhánh riêng thay vì repository riêng, vì chỉ có một ứng
 | Thời điểm quét image | Sau khi push | Trước khi push |
 | Lỗ hổng image HIGH/CRITICAL | Chỉ báo cáo | Chặn |
 | Kiểm tra ở Pull Request | Không | Có |
-| Test tự động | Không có | [số test], coverage [..]% |
+| Test tự động | Không có | 4 test, coverage [số trên SonarQube]% |
 | Môi trường | 1 | dev và prod |
 | Rollback | Chạy lại build cũ hoặc `kubectl` | `git revert`, [KB3] giây |
 | Thời gian từ merge tới khi chạy | [đo từ lịch sử Jenkins cũ] | [KB1] |
@@ -156,7 +156,7 @@ Nhóm chọn nhánh riêng thay vì repository riêng, vì chỉ có một ứng
 
 ### 5.3. Hạn chế
 
-- Mỗi vai trò chỉ có một máy; máy hỏng thì dịch vụ dừng. Dev và prod chung cụm, chỉ tách bằng namespace.
+- Mỗi vai trò chỉ có một máy; máy hỏng thì dịch vụ dừng. Dev và prod chung cụm, chỉ tách bằng namespace và NetworkPolicy.
 - Hai trang Jenkins và SonarQube vẫn mở cổng HTTP để nhận webhook và demo.
 - Token GitHub của Jenkins là loại dài hạn, có quyền ghi cả repository.
 - Kyverno bỏ qua kiểm tra khi chính nó không hoạt động (`failurePolicy: Ignore`).

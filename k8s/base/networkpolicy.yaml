@@ -1,0 +1,25 @@
+# Tách mạng giữa dev và prod dù chạy chung cụm (k3s có sẵn bộ thực thi NetworkPolicy).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: zomato
+spec:
+  podSelector:
+    matchLabels:
+      app: zomato
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        # Người dùng bên ngoài vào qua NodePort. Trừ dải IP của Pod (mặc định của k3s),
+        # nên Pod ở namespace khác không gọi được vào app.
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.42.0.0/16]
+        # Blackbox kiểm tra HTTP
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - protocol: TCP
+          port: http
+  egress: [] # web tĩnh, không cần gọi ra ngoài

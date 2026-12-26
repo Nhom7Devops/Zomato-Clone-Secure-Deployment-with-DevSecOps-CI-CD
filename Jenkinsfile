@@ -12,7 +12,11 @@ boolean isRelease() {
 pipeline {
     agent any
 
-    triggers { githubPush() }
+    triggers {
+        githubPush()
+        // Mỗi thứ Hai build lại master để lấy bản vá mới và phát hiện CVE mới dù code không đổi
+        cron(env.BRANCH_NAME == 'master' ? 'H 2 * * 1' : '')
+    }
 
     options {
         timestamps()
@@ -23,12 +27,13 @@ pipeline {
 
     tools {
         jdk 'jdk17'
-        nodejs 'node16'
+        nodejs 'node16' // chỉ để sonar-scanner phân tích JS; lint và test chạy bằng NODE_IMAGE
     }
 
     environment {
         SCANNER_HOME = tool 'sonar-scanner'
         IMAGE        = 'iamduy06/zomato' // đổi thì sửa cả k8s/ (base, overlays, policy Kyverno)
+        NODE_IMAGE   = 'node:24-alpine' // cùng phiên bản với Dockerfile
     }
 
     stages {
@@ -53,13 +58,13 @@ pipeline {
         }
 
         stage('Install Dependencies') {
-            steps { sh 'npm ci --no-audit --no-fund' }
+            steps { nodeRun 'npm ci --no-audit --no-fund' }
         }
 
         stage('Lint & Test') {
             steps {
-                sh 'npm run lint:ci'
-                sh 'CI=true npm run test:ci'
+                nodeRun 'npm run lint:ci'
+                nodeRun 'npm run test:ci'
             }
         }
 
@@ -103,7 +108,7 @@ pipeline {
         stage('OWASP Dependency-Check') {
             when { expression { isRelease() } } // chạy lâu, chỉ báo cáo nên bỏ qua ở PR
             steps {
-                dependencyCheck additionalArguments: '--scan ./package-lock.json --disableYarnAudit --disableNodeAudit --format ALL',
+                dependencyCheck additionalArguments: '--scan ./package-lock.json --disableYarnAudit --disableNodeAudit --suppression dependency-check-suppressions.xml --format ALL',
                                 odcInstallation: 'DP-Check',
                                 nvdCredentialsId: 'nvd-api-key'
                 dependencyCheckPublisher pattern: '**/dependency-check-report.xml'
@@ -165,6 +170,14 @@ pipeline {
         failure {
             script { notifyDiscord("THAT BAI: ${env.JOB_NAME} #${env.BUILD_NUMBER} - ${env.BUILD_URL}console") }
         }
+    }
+}
+
+// Chạy lệnh npm trong container Node, bằng user của Jenkins để cleanWs() xóa được file
+void nodeRun(String command) {
+    withEnv(["NODE_COMMAND=${command}"]) {
+        sh '''docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -e CI=true \
+            -v "$WORKSPACE:/app" -w /app "$NODE_IMAGE" sh -c "$NODE_COMMAND"'''
     }
 }
 
