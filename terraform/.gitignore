@@ -6,3 +6,4 @@
 crash.log
 *.pem
 .terraform.tfstate.lock.info
+backend.hcl

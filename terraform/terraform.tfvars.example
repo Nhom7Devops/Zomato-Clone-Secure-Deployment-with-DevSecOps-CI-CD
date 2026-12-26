@@ -1,4 +1,4 @@
-# Copy thành terraform.tfvars rồi sửa (terraform.tfvars KHÔNG được commit)
+# Copy thành terraform.tfvars rồi sửa (không commit file này)
 aws_region    = "ap-southeast-1"
 
 # Tài khoản AWS gói Free không chạy được t2.large => dùng m7i-flex.large cho cả 2 máy
@@ -12,7 +12,7 @@ allowed_cidr = "0.0.0.0/0"
 # Để trống => Terraform tự sinh key zomato-devsecops-key.pem
 public_key_path = ""
 
-repo_url    = "https://github.com/ssaw2705/Zomato-Clone-Secure-Deployment-with-DevSecOps-CI-CD.git"
+repo_url    = "https://github.com/Nhom7Devops/Zomato-Clone-Secure-Deployment-with-DevSecOps-CI-CD.git"
 repo_branch = "master"
 
 # Cảnh báo chi phí (để trống nếu không cần)

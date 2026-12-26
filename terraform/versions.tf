@@ -1,6 +1,10 @@
 terraform {
   required_version = ">= 1.5.0"
 
+  # Chạy bootstrap/ một lần để tạo S3 + DynamoDB, rồi init với -backend-config=backend.hcl
+  # Validate local: terraform init -backend=false
+  backend "s3" {}
+
   required_providers {
     aws = {
       source  = "hashicorp/aws"
