@@ -1,0 +1,22 @@
+#!/bin/bash
+# user_data của EC2 Kubernetes: chạy 1 lần khi máy khởi động lần đầu (quyền root).
+# Theo dõi: sudo tail -f /var/log/user-data.log
+exec > >(tee -a /var/log/user-data.log) 2>&1
+echo "===== user_data bắt đầu: $(date) ====="
+
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -y
+apt-get install -y git curl openssl
+
+REPO_DIR=/opt/zomato-devsecops
+git clone --branch "${repo_branch}" --depth 1 "${repo_url}" "$REPO_DIR" || {
+  echo "!! Không clone được repo ${repo_url} (nhánh ${repo_branch})"
+  exit 1
+}
+chown -R ubuntu:ubuntu "$REPO_DIR"
+
+bash "$REPO_DIR/scripts/k3s.sh" \
+  && bash "$REPO_DIR/scripts/argocd.sh" "${ci_private_ip}" \
+  && touch /var/log/user-data.done \
+  || echo "!!!!! LỖI: xem log ở trên !!!!!"
+echo "===== user_data kết thúc: $(date) ====="
