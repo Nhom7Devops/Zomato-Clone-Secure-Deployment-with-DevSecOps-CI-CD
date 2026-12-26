@@ -1,0 +1,137 @@
+# kube-prometheus-stack rút gọn cho cụm k3s 1 node 8GB RAM.
+# Các Service NodePort bên dưới KHÔNG mở trên Security Group: xem qua SSH tunnel.
+
+# k3s gộp các thành phần này vào 1 tiến trình nên không có endpoint riêng để scrape
+kubeControllerManager: { enabled: false }
+kubeScheduler: { enabled: false }
+kubeProxy: { enabled: false }
+kubeEtcd: { enabled: false }
+
+# Dùng bộ luật riêng của nhóm (config/alerts.yaml), không nạp ~100 luật mặc định
+defaultRules:
+  create: false
+
+prometheusOperator:
+  admissionWebhooks: { enabled: false }
+  tls: { enabled: false }
+  resources:
+    requests: { cpu: 20m, memory: 64Mi }
+    limits: { memory: 192Mi }
+
+prometheus:
+  service:
+    type: NodePort
+    nodePort: 30909
+  prometheusSpec:
+    retention: 7d
+    retentionSize: 4GB
+    scrapeInterval: 30s
+    evaluationInterval: 30s
+    # Nhận mọi PrometheusRule/ServiceMonitor/Probe trong cụm, không cần nhãn release
+    ruleSelectorNilUsesHelmValues: false
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    probeSelectorNilUsesHelmValues: false
+    resources:
+      requests: { cpu: 100m, memory: 400Mi }
+      limits: { memory: 1Gi }
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          accessModes: [ReadWriteOnce]
+          resources:
+            requests:
+              storage: 5Gi
+    additionalScrapeConfigs:
+      # Service "ci-server" (scripts/argocd.sh tạo) trỏ tới IP nội bộ của EC2 CI
+      - job_name: jenkins
+        metrics_path: /prometheus/
+        static_configs:
+          - targets: ["ci-server.monitoring.svc:8080"]
+            labels: { instance: jenkins }
+      - job_name: ci-node
+        static_configs:
+          - targets: ["ci-server.monitoring.svc:9100"]
+            labels: { instance: ec2-ci }
+      - job_name: argocd
+        static_configs:
+          - targets: ["argocd-metrics.argocd.svc:8082"]
+
+alertmanager:
+  service:
+    type: NodePort
+    nodePort: 30903
+  alertmanagerSpec:
+    secrets: [alertmanager-discord] # tạo bằng scripts/platform-secrets.sh, không nằm trong Git
+    resources:
+      requests: { cpu: 10m, memory: 32Mi }
+      limits: { memory: 128Mi }
+  config:
+    route:
+      receiver: "null"
+      group_by: [alertname, namespace]
+      group_wait: 30s
+      group_interval: 5m
+      repeat_interval: 4h
+      routes:
+        - receiver: discord
+          matchers: ['severity =~ "warning|critical"']
+    inhibit_rules: []
+    receivers:
+      - name: "null"
+      - name: discord
+        discord_configs:
+          - webhook_url_file: /etc/alertmanager/secrets/alertmanager-discord/webhook-url
+            send_resolved: true
+            title: '{{ if eq .Status "firing" }}CẢNH BÁO{{ else }}ĐÃ KHẮC PHỤC{{ end }}: {{ .CommonLabels.alertname }}'
+            message: |-
+              {{ range .Alerts }}- [{{ .Labels.severity }}] {{ .Annotations.summary }}
+              {{ end }}
+
+grafana:
+  admin:
+    existingSecret: grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
+  service:
+    type: NodePort
+    nodePort: 30301
+  defaultDashboardsEnabled: false
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { memory: 384Mi }
+  additionalDataSources:
+    - name: Loki
+      uid: loki
+      type: loki
+      access: proxy
+      url: http://loki.monitoring.svc:3100
+  dashboardProviders:
+    dashboardproviders.yaml:
+      apiVersion: 1
+      providers:
+        - name: community
+          folder: DevSecOps
+          type: file
+          options:
+            path: /var/lib/grafana/dashboards/community
+  dashboards:
+    community:
+      node-exporter-full:
+        gnetId: 1860
+        revision: 46
+        datasource: Prometheus
+      jenkins:
+        gnetId: 9964
+        revision: 1
+        datasource: Prometheus
+
+kube-state-metrics:
+  resources:
+    requests: { cpu: 10m, memory: 48Mi }
+    limits: { memory: 128Mi }
+
+prometheus-node-exporter:
+  resources:
+    requests: { cpu: 10m, memory: 24Mi }
+    limits: { memory: 64Mi }

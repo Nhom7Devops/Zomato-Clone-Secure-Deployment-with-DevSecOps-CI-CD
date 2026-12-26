@@ -1,95 +1,51 @@
-# 📈 Giám sát – Prometheus + Node Exporter + Grafana (TV1)
+# 📈 Giám sát
+
+Prometheus, Grafana, Loki, Alertmanager chạy trong cụm Kubernetes và do Argo CD quản lý. Cấu hình nằm ở `k8s/platform/`. Thư mục này chỉ còn script cài Node Exporter cho máy CI.
 
 ```
-Node Exporter :9100 ──┐
-Jenkins :8080/prometheus ──► Prometheus :9090 ──► Grafana :3001
-Prometheus :9090 ─────┘        (scrape 15s, lưu 15 ngày)
+Máy CI:   Jenkins :8080/prometheus, Node Exporter :9100 ──┐ (mạng nội bộ)
+Cụm:      kube-state-metrics, Node Exporter, Argo CD ─────┼─► Prometheus ─► Alertmanager ─► Discord
+          Blackbox gửi HTTP tới app dev/prod ─────────────┘        │
+          log của Pod ─► Alloy ─► Loki ────────────────────────────┴─► Grafana
 ```
 
-| Thành phần | Cổng | Cài bằng |
-|---|---|---|
-| Node Exporter | `9100` | binary + systemd `node_exporter` |
-| Prometheus | `9090` | binary + systemd `prometheus` |
-| Grafana | `3001` (tránh trùng app ở `3000`) | apt + systemd `grafana-server` |
+App là web tĩnh, không có backend, nên nhóm không thu thập trace. Thay vào đó Blackbox Exporter gọi app mỗi 30 giây để đo có phản hồi hay không và mất bao lâu.
 
-## Cấu trúc
+## Cấu hình ban đầu
 
-| File | Mô tả |
+1. Cài plugin **Prometheus metrics** trên Jenkins.
+2. Trên máy Kubernetes: `sudo bash scripts/platform-secrets.sh`, dán webhook Discord.
+3. Mở SSH tunnel, vào `http://localhost:30909/targets`: các target phải **UP**. Target `zomato-prod` chỉ UP sau lần SYNC đầu tiên.
+
+## Dashboard (Grafana, `http://localhost:30301`)
+
+| Dashboard | Nội dung |
 |---|---|
-| `prometheus.yml` | 3 job: `prometheus`, `node_exporter`, `jenkins` |
-| `install-monitoring.sh` | Cài cả 3 thành phần, copy cấu hình, tự import dashboard |
-| `grafana/provisioning/datasources/prometheus.yml` | Datasource Prometheus mặc định (uid `prometheus`) |
-| `grafana/provisioning/dashboards/dashboards.yml` | Nạp dashboard từ `/var/lib/grafana/dashboards` vào folder *DevSecOps* |
+| Zomato Overview | Số Pod, HTTP, thời gian phản hồi, CPU/RAM, trạng thái Argo CD, log |
+| Node Exporter Full (1860) | CPU, RAM, ổ đĩa của cả 2 máy |
+| Jenkins (9964) | Số build, thời gian, executor |
 
-## 1. Cài đặt
+Zomato Overview nằm trong Git (`k8s/platform/monitoring/config/zomato-overview.json`). Sửa trên giao diện sẽ mất; hãy xuất JSON và commit.
 
-Nếu EC2 tạo bằng Terraform (`terraform/`), script này **đã tự chạy** trong `user_data`. Cài tay:
+## Luật cảnh báo
 
-```bash
-cd /opt/zomato-devsecops        # hoặc thư mục clone repo
-sudo bash monitoring/install-monitoring.sh
-```
-
-Đổi phiên bản: `sudo PROMETHEUS_VERSION=2.53.2 NODE_EXPORTER_VERSION=1.8.2 bash monitoring/install-monitoring.sh`
-
-## 2. Thu thập metrics Jenkins
-
-1. Jenkins → *Manage Jenkins → Plugins → Available* → cài **Prometheus metrics** → restart Jenkins.
-2. (Tuỳ chọn) *Manage Jenkins → System → Prometheus*: giữ path `prometheus`, bỏ chọn *Enable authentication for prometheus end-point* (mặc định đã tắt).
-3. Kiểm tra: `curl -s http://localhost:8080/prometheus/ | head`
-4. Mở SSH tunnel `ssh -i zomato-devsecops-key.pem -L 9090:localhost:9090 ubuntu@<IP>` rồi vào `http://localhost:9090/targets` → cả 3 target `prometheus`, `node_exporter`, `jenkins` phải **UP**.
-
-Sau khi sửa `prometheus.yml`:
-
-```bash
-sudo cp monitoring/prometheus.yml /etc/prometheus/prometheus.yml
-promtool check config /etc/prometheus/prometheus.yml
-curl -X POST http://localhost:9090/-/reload
-```
-
-## 3. Grafana
-
-1. Mở `http://<IP>:3001` → đăng nhập `admin/admin` → đổi mật khẩu.
-2. Datasource **Prometheus** đã được tạo sẵn (*Connections → Data sources*).
-3. Dashboard đã được import sẵn vào folder **DevSecOps**. Nếu thiếu, import thủ công: *Dashboards → New → Import* → nhập ID → chọn datasource *Prometheus*:
-
-| Dashboard | ID |
-|---|---|
-| Node Exporter Full | `1860` |
-| Jenkins: Performance and Health Overview | `9964` |
-
-## 4. Truy vấn PromQL mẫu (dùng khi demo)
-
-| Ý nghĩa | PromQL |
-|---|---|
-| CPU sử dụng (%) | `100 - avg(rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100` |
-| RAM sử dụng (%) | `(1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * 100` |
-| Ổ đĩa `/` sử dụng (%) | `(1 - node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}) * 100` |
-| Số build Jenkins thành công | `default_jenkins_builds_success_build_count_total` |
-| Số build thất bại | `default_jenkins_builds_failed_build_count_total` |
-| Executor đang bận | `jenkins_executor_in_use_value` |
-
-> Tên metric Jenkins có thể khác chút tuỳ phiên bản plugin – kiểm tra bằng
-> `curl -s http://localhost:8080/prometheus/ | grep -E "builds_(success|failed)|executor"`.
->
-> Gợi ý demo: chạy pipeline Jenkins rồi xem CPU/RAM trên dashboard 1860 tăng trong lúc build Docker và quét OWASP.
-
-## 5. Ảnh chụp cần nộp
-
-Lưu vào `docs/images/monitoring/`:
-
-- [ ] `prometheus-targets.png` – trang `/targets`, 3 target UP
-- [ ] `grafana-node-exporter.png` – dashboard Node Exporter Full (1860)
-- [ ] `grafana-jenkins.png` – dashboard Jenkins (9964) sau vài lần build
-- [ ] `terraform-apply.png` – kết quả `terraform apply` / `terraform output`
-- [ ] `ec2-console.png` – EC2 + Security Group trên AWS Console
+| Cảnh báo | Điều kiện | Thời gian | Mức |
+|---|---|---|---|
+| ZomatoProdDown | Không còn Pod prod sẵn sàng | 2 phút | critical |
+| ZomatoDevDown | Không còn Pod dev sẵn sàng | 2 phút | warning |
+| ZomatoHttpFailed | Pod sẵn sàng nhưng HTTP lỗi | 2 phút | critical |
+| ZomatoSlow | Phản hồi trung bình > 500 ms | 10 phút | warning |
+| PodCrashLooping | Khởi động lại > 3 lần trong 15 phút | 5 phút | warning |
+| PodMemoryHigh | RAM > 85% giới hạn | 5 phút | warning |
+| NodeMemoryLow | Máy còn < 10% RAM | 5 phút | warning |
+| NodeDiskLow | Ổ `/` còn < 15% | 10 phút | warning |
+| JenkinsDown | Không lấy được metrics Jenkins | 5 phút | warning |
+| ArgoAppDegraded | Application ở trạng thái Degraded | 5 phút | warning |
 
 ## Xử lý lỗi
 
 | Hiện tượng | Cách xử lý |
 |---|---|
-| Target `jenkins` DOWN, lỗi 404 | Chưa cài plugin Prometheus metrics hoặc Jenkins chưa restart |
-| Target `jenkins` DOWN, lỗi 403 | Bật *Enable authentication* trong plugin → tắt đi |
-| Không vào được `:3001` / `:9090` | `:3001`: kiểm tra Security Group. `:9090`: không mở ra ngoài, phải dùng SSH tunnel. Kiểm tra service: `sudo systemctl status grafana-server prometheus` |
-| Dashboard trống "No data" | Chọn đúng datasource *Prometheus*, chỉnh time range *Last 15 minutes* |
-| Log | `journalctl -u prometheus -f`, `journalctl -u grafana-server -f` |
+| Target `jenkins` hoặc `ci-node` DOWN | Kiểm tra IP: `kubectl -n monitoring get endpointslice ci-server-1`. Sai thì chạy lại `scripts/argocd.sh <IP>` |
+| Cảnh báo có trên Alertmanager nhưng Discord không nhận | Chưa chạy `platform-secrets.sh` |
+| Pod bị `OOMKilled` | Tăng `limits.memory` trong `k8s/platform/` qua Pull Request |
