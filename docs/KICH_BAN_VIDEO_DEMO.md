@@ -11,7 +11,7 @@ Bản kịch bản cũ (Jenkins deploy trực tiếp) vẫn còn trong lịch s�
 - [ ] Chạy hết [KIEM_THU.md](KIEM_THU.md) một lượt, ghi số đo để đọc trong video.
 - [ ] Mở SSH tunnel (`terraform output -raw admin_tunnel_command`).
 - [ ] Mở sẵn tab: GitHub PR, Jenkins, SonarQube, Docker Hub, Argo CD, app dev, app prod, Grafana, Discord.
-- [ ] Mở sẵn PR `test/kb5` (base image `node:16-alpine`) đã chạy đỏ.
+- [ ] Mở sẵn PR `test/kb5` (base image `node:16-alpine`, làm đúng cách trong KIEM_THU.md) đã chạy đỏ.
 - [ ] Không mở `terraform.tfvars`, `terraform.tfstate`, file `.pem`, trang Credentials của Jenkins. Che webhook và mật khẩu khi dựng.
 
 ## Các cảnh

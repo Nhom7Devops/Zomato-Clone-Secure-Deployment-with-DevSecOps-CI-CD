@@ -2,7 +2,7 @@
 
 | Thư mục | Nội dung |
 |---|---|
-| `base/` | Deployment, Service dùng chung |
+| `base/` | Deployment, Service, NetworkPolicy dùng chung |
 | `overlays/dev`, `overlays/prod` | Phần khác nhau giữa 2 môi trường |
 | `argocd/` | Các Application và AppProject. Argo CD tự nạp cả thư mục này |
 | `bootstrap/` | `root-app.yaml`, áp dụng tay 1 lần (đã có trong `scripts/argocd.sh`) |
@@ -70,6 +70,10 @@ Dev tự về bản cũ; prod cần bấm SYNC. Sau đó sửa lỗi trên `mast
 `zomato-pod-security` **chặn** Pod trong `zomato-dev`, `zomato-prod` nếu: image không từ `iamduy06/zomato`, dùng tag `latest`, chạy privileged hoặc bằng root, thiếu `requests` CPU/RAM.
 
 `failurePolicy: Ignore`: khi Kyverno đang tắt thì Pod vẫn tạo được. Đây là đánh đổi để cụm 1 node không bị khóa khi khởi động lại.
+
+## Tách mạng dev và prod
+
+NetworkPolicy `zomato` chỉ cho vào cổng 3000 từ bên ngoài cụm (NodePort) và từ namespace `monitoring`. Pod khác trong cụm không gọi được vào app, và app không gọi ra ngoài. Dải `10.42.0.0/16` là dải IP Pod mặc định của k3s; đổi `--cluster-cidr` thì phải sửa theo.
 
 ## Cài lại bằng tay
 

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Cảnh báo sai của OWASP Dependency-Check, kèm lý do. Thêm mục mới phải qua Pull Request. -->
+<suppressions xmlns="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.3.xsd">
+  <suppress>
+    <notes>NVD ghi "disputed", Trivy không báo. Chỉ dùng lúc build, không có trong image.</notes>
+    <packageUrl regex="true">^pkg:npm/ejs@.*$</packageUrl>
+    <cve>CVE-2023-29827</cve>
+  </suppress>
+  <suppress>
+    <notes>NVD ghi "disputed", Trivy không báo. Chỉ dùng lúc build, không có trong image.</notes>
+    <packageUrl regex="true">^pkg:npm/html-minifier-terser@.*$</packageUrl>
+    <cve>CVE-2022-37620</cve>
+  </suppress>
+</suppressions>

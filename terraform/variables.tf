@@ -23,7 +23,8 @@ variable "root_volume_size" {
 }
 
 variable "ssh_cidr" {
-  description = "Dải IP được phép SSH (nên đặt IP của bạn, vd 1.2.3.4/32)"
+  # Nhóm không có IP cố định nên mặc định mở; đăng nhập chỉ bằng SSH key
+  description = "IP được phép SSH, nhiều IP cách nhau bằng dấu phẩy. Vd 1.2.3.4/32,5.6.7.8/32"
   type        = string
   default     = "0.0.0.0/0"
 }

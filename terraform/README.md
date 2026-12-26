@@ -62,5 +62,5 @@ Chi phí gồm 2 EC2, 2 ổ gp3, 2 địa chỉ IPv4 công khai, nên khoảng *
 ## Bảo mật
 
 - **Không commit** `terraform.tfstate`, `*.tfvars`, `*.pem` (đã có trong `.gitignore`). State chứa private key khi dùng chế độ tự sinh key.
-- Nên đặt `ssh_cidr = "<IP-của-bạn>/32"` thay vì `0.0.0.0/0`.
+- `ssh_cidr` mặc định là `0.0.0.0/0` vì nhóm không có IP cố định. Nếu có, nên giới hạn, ví dụ `"1.2.3.4/32,5.6.7.8/32"`. Không chia sẻ file `.pem` qua kênh công khai.
 - Chỉ 1 người (TV1) giữ state và chạy `apply`/`destroy`, tránh tạo trùng tài nguyên.

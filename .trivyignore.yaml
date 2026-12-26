@@ -7,5 +7,5 @@ misconfigurations:
   - id: AWS-0107
     paths: ["terraform/main.tf", "terraform/k8s.tf"]
     statement: >-
-      Webhook GitHub và người xem demo truy cập từ IP bất kỳ. Giới hạn được bằng biến
-      allowed_cidr và ssh_cidr. Các trang quản trị trong cụm không mở cổng.
+      Thành viên nhóm không có IP cố định nên cổng SSH mở cho mọi IP. Đăng nhập chỉ bằng
+      SSH key. Giới hạn được bằng biến ssh_cidr.

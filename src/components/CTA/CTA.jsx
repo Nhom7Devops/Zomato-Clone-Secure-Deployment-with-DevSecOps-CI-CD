@@ -33,7 +33,7 @@ const CTA = () => {
             <input
               type="radio"
               value="phone"
-              id="pnone"
+              id="phone"
               name="radio"
               onClick={() => setPhone(true) || setEmail(false)}
             />
