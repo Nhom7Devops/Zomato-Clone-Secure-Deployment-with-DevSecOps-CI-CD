@@ -1,8 +1,8 @@
 # Báo cáo bảo mật - Zomato Clone
 
-**Đối tượng:** bản phát hành `4-1164128` (build #4 của pipeline GitOps, 26/12/2026), commit `1164128` trên `master` (PR #31), image `iamduy06/zomato@sha256:57412b6a828bef9589acfc842e7c44fc9ef9a00989e625fd258cee646f3aa6ac`.
+Đối tượng: bản phát hành `4-1164128` (build #4 của pipeline GitOps, 26/12/2026), commit `1164128` trên `master` (PR #31), image `iamduy06/zomato@sha256:57412b6a828bef9589acfc842e7c44fc9ef9a00989e625fd258cee646f3aa6ac`, và kết quả quét cục bộ của phiên bản hiện tại (frontend Vite/Nginx + backend Node.js 24/PostgreSQL).
 
-**Nguồn số liệu:**
+Nguồn số liệu:
 
 | Ký hiệu | Nguồn | Áp dụng cho |
 |---|---|---|
@@ -13,19 +13,21 @@
 
 ## 1. Kết luận chính
 
-- **Image đang phát hành không có lỗ hổng HIGH/CRITICAL nào mà Trivy phát hiện được.** Thư viện chạy thật cũng sạch.
-- **Còn 20 phát hiện (1 Critical, 19 High) ở công cụ build**, chủ yếu kéo theo từ `react-scripts 5.0.1`. Chúng không có trong image, nhưng vẫn là rủi ro cho máy build.
-- **Cần xử lý sớm: Node.js 20 đã hết hỗ trợ từ 30/04/2026.** Image đang chạy Node 20.20.2 và Trivy không cảnh báo việc này (xem mục 3.3). Dockerfile đã đổi sang `node:24-alpine`, có hiệu lực từ bản phát hành kế tiếp.
-- **Pipeline đã chuyển từ báo cáo sang chặn.** Lỗ hổng HIGH/CRITICAL đã có bản vá trong image hoặc thư viện chạy thật sẽ làm build dừng trước khi đẩy image.
+- Image đang phát hành không có lỗ hổng HIGH/CRITICAL mà Trivy phát hiện được; thư viện chạy thật sạch.
+- Ở bản `4-1164128`, còn 20 phát hiện (1 Critical, 19 High) từ `react-scripts 5.0.1` trong công cụ build.
+- Node.js 20 đã hết hỗ trợ từ 30/04/2026; Dockerfile hiện dùng `node:24-alpine` và `nginx/nginx-unprivileged:stable-alpine`.
+- Pipeline chặn build ngay khi gặp lỗ hổng HIGH/CRITICAL đã có bản vá trước khi đẩy image.
 
-**Đã sửa sau bản `4-1164128`, chờ phát hành.** Kết quả quét lại mã nguồn ngày 26/12/2026:
+Kết quả quét cục bộ phiên bản hiện tại (chờ phát hành):
 
-| Hạng mục | Bản `4-1164128` | Sau khi sửa |
+| Hạng mục | Bản `4-1164128` | Phiên bản hiện tại |
 |---|---|---|
-| Trivy FS đầy đủ (Critical + High) | 20 (1 + 19) | 5 (0 + 5) |
-| Base image | `node:20-alpine` | `node:24-alpine` |
-| Test / độ phủ dòng | 1 / 79,31% | 4 / 93,1% |
-| Tách mạng dev và prod | Chưa có | NetworkPolicy |
+| Trivy FS đầy đủ (Critical + High) | 20 (1 + 19) | 0 (web + backend, gồm `devDependencies`) |
+| Base image | `node:20-alpine` (`serve`) | Web: `nginx/nginx-unprivileged:stable-alpine` (Alpine 3.24); API: `node:24-alpine` |
+| Test / độ phủ dòng | 1 / 79,31% | Web: 11 test / 91,85%; API: 6 test / 93,33% (Vitest) |
+| Supply chain, DAST, runtime | Chưa có | SBOM CycloneDX, Cosign + Kyverno `verifyImages`, OWASP ZAP DAST, Falco eBPF |
+| Mạng và co giãn | Chưa có | NetworkPolicy 3 tầng (`cni0`, chặn egress), HPA 2-5 cho `prod`, PDB |
+| Quản trị và state | Thủ công, state local | Renovate Bot, Caddy HTTPS Jenkins, SonarQube qua SSH tunnel, S3 `AES256` + DynamoDB, ESO (AWS SSM Parameter Store) |
 
 Các mục 2, 3 và 5 bên dưới mô tả bản `4-1164128`. Image mới cần được quét lại sau khi phát hành.
 
@@ -41,11 +43,11 @@ Các mục 2, 3 và 5 bên dưới mô tả bản `4-1164128`. Image mới cần
 | SonarQube | Thư mục `src` | 0 | 0 | 0 | Có, theo `Zomato-Gate` | [B] |
 | OWASP Dependency-Check | `package-lock.json` (build #17 quét cả `node_modules`) | 2 | 9 | 8 | Không, để đối chiếu | [B] |
 
-**Trivy Config** đạt sau khi bỏ qua 4 cảnh báo nhóm đã chấp nhận, xem mục 3.4.
+Trivy Config đạt sau khi thêm 3 ngoại lệ nhóm chấp nhận (mục 3.4).
 
-**SonarQube:** build #17 đạt Quality Gate, 0 bug, 0 vulnerability, 0 hotspot, 0 code smell. Build #4 cũng đã qua Quality Gate, vì pipeline chỉ đẩy image và ghi nhánh `gitops` sau khi cổng này đạt; số liệu chi tiết của build #4 chưa được chép vào đây.
+SonarQube: build #17 đạt Quality Gate, 0 bug, 0 vulnerability, 0 hotspot, 0 code smell. Build #4 cũng qua Quality Gate vì pipeline chỉ đẩy image và ghi nhánh `gitops` sau khi cổng này đạt; số liệu chi tiết của build #4 chưa chép vào đây.
 
-**Kiểm tra mã [A]:** ESLint không có lỗi. Jest có 1 test, đạt; độ phủ dòng 79,31%, độ phủ nhánh 43,75%. Build #17 chưa có test. Số trên SonarQube có thể khác vì `sonar-project.properties` loại `index.js` và `data.js` khỏi coverage.
+Kiểm tra mã [A]: ESLint không có lỗi. Ở bản `4-1164128`, Jest có 1 test đạt (độ phủ dòng 79,31%, nhánh 43,75%). Bản hiện tại dùng Vitest với 11 test frontend (91,85% dòng) và 6 test backend (93,33% dòng).
 
 ## 3. Chi tiết
 
@@ -54,7 +56,7 @@ Các mục 2, 3 và 5 bên dưới mô tả bản `4-1164128`. Image mới cần
 | CVE / GHSA | Thư viện | Phiên bản | Bản vá | Mức độ | Mô tả |
 |---|---|---|---|---|---|
 | CVE-2026-140004 | websocket-driver | 0.7.5 | 0.8.0 | CRITICAL | DoS qua chuỗi byte được dựng sẵn |
-| CVE-2026-140000, -140001, -140002, -140003, -140005, -144302, -144303 | websocket-driver | 0.7.5 | 0.8.0 – 0.8.3 | HIGH (7 CVE) | Chủ yếu là DoS khi xử lý giao thức WebSocket |
+| CVE-2026-140000, -140001, -140002, -140003, -140005, -144302, -144303 | websocket-driver | 0.7.5 | 0.8.0 - 0.8.3 | HIGH (7 CVE) | Chủ yếu là DoS khi xử lý giao thức WebSocket |
 | CVE-2026-145165 | domutils | 1.7.0 và 2.8.0 | 4.1.0 | HIGH (2 phát hiện) | Thuật toán kém hiệu quả, **mới so với build #17** |
 | CVE-2026-145164 | domutils | 2.8.0 | 4.1.0 | HIGH | Cạn bộ nhớ, **mới so với build #17** |
 | GHSA-5c6j-r48x-rmvq | serialize-javascript | 4.0.0 và 6.0.2 | 7.0.3 | HIGH (2 phát hiện) | RCE qua `RegExp.flags` và `Date.prototype.toISOString` |
@@ -79,11 +81,11 @@ Các gói này nằm trong `devDependencies` hoặc được chúng kéo theo. D
 | CVE-2021-3803 | nth-check | 1.0.2 | 7.5 | HIGH | ReDoS | Trùng với Trivy |
 | CVE-2026-27601 | underscore | 1.13.6 | 5.9 | HIGH (6 dòng) | DoS trong `flatten` | Trùng với Trivy; điểm CVSS 5.9 thuộc mức Medium nhưng OWASP gắn nhãn HIGH |
 | CVE-2026-69153, CVE-2023-44270 | postcss | 7.0.39 | 5.3 | MEDIUM | Lỗi phân tích CSS | |
-| CVE-2025-30360, CVE-2026-6402, CVE-2025-30359, CVE-2026-14631, CVE-2026-14620, CVE-2026-9595 | webpack-dev-server | 4.15.2 | 4.3 – 6.5 | MEDIUM (6 CVE) | Lộ mã nguồn qua cross-origin, DoS, lộ endpoint nội bộ, lỗi proxy | Chỉ chạy khi `npm start` (dev) |
+| CVE-2025-30360, CVE-2026-6402, CVE-2025-30359, CVE-2026-14631, CVE-2026-14620, CVE-2026-9595 | webpack-dev-server | 4.15.2 | 4.3 - 6.5 | MEDIUM (6 CVE) | Lộ mã nguồn qua cross-origin, DoS, lộ endpoint nội bộ, lỗi proxy | Chỉ chạy khi `npm start` (dev) |
 
-**Cách đếm của OWASP:** 9 phát hiện High thực chất chỉ ứng với 4 lỗ hổng, vì `underscore` (CVE-2026-27601) bị đếm 6 lần: gói `underscore:1.13.6` trong `package-lock.json` và 5 file trong `node_modules/underscore` (`index.js`, `underscore-esm.js`, `underscore-esm-min.js`, `underscore-min.js`, `underscore-umd.js`). Nếu gộp theo thư viện thì còn **6 lỗ hổng Critical/High**.
+Cách đếm của OWASP: 9 phát hiện High thực chất chỉ ứng với 4 lỗ hổng, vì `underscore` (CVE-2026-27601) bị đếm 6 lần (`package-lock.json` và 5 file trong `node_modules/underscore`). Nếu gộp theo thư viện thì còn 6 lỗ hổng Critical/High.
 
-**Đối chiếu với Trivy:** hai công cụ cùng báo `postcss` (CVE-2026-45623), `nth-check`, `underscore`. OWASP bỏ sót nhiều gói vì pipeline tắt nguồn `npm audit` (`--disableNodeAudit`). Phần chỉ OWASP báo gồm `ejs`, `html-minifier-terser` (đều bị NVD ghi *disputed*), `webpack-dev-server` và các lỗi mức Medium, là mức Trivy được cấu hình bỏ qua. Từ pipeline mới, OWASP chỉ quét `package-lock.json`, nên số dòng trùng của `underscore` có thể giảm.
+Đối chiếu với Trivy: hai công cụ cùng báo `postcss` (CVE-2026-45623), `nth-check` và `underscore`. OWASP bỏ sót nhiều gói vì pipeline tắt nguồn `npm audit` (`--disableNodeAudit`). Phần chỉ OWASP báo gồm `ejs`, `html-minifier-terser` (đều bị NVD ghi *disputed*), `webpack-dev-server` và các lỗi mức Medium (Trivy bỏ qua mức này theo cấu hình).
 
 ### 3.3. Trivy Image và điểm mù Node.js
 
@@ -99,6 +101,7 @@ Khai báo kèm lý do trong `.trivyignore.yaml`, thêm mục mới phải qua Pu
 |---|---|---|---|---|
 | AWS-0104 | CRITICAL | `main.tf`, `k8s.tf` | Security Group cho đi ra mọi địa chỉ | Cần tải gói, image, dữ liệu CVE và gọi GitHub, Discord |
 | AWS-0107 | HIGH | `main.tf`, `k8s.tf` | Security Group cho SSH từ mọi địa chỉ | Thành viên không có IP cố định; đăng nhập chỉ bằng SSH key |
+| AWS-0132 | HIGH | `bootstrap/main.tf` | S3 mã hóa bằng SSE-S3 thay vì KMS CMK | Tiết kiệm chi phí CMK (~1 USD/tháng); bucket vẫn mã hóa `AES256`, bật versioning, chặn public và bắt buộc TLS |
 
 Rủi ro còn lại của AWS-0107 là cổng SSH bị dò quét, và ai có file key đều đăng nhập được từ bất kỳ đâu. Khi nhóm có IP cố định hoặc VPN thì giới hạn bằng `ssh_cidr`.
 
@@ -106,17 +109,19 @@ Rủi ro còn lại của AWS-0107 là cổng SSH bị dò quét, và ai có fil
 
 | Cổng | Dừng khi | Pull Request | `master` |
 |---|---|---|---|
-| Gitleaks | Phát hiện secret | ✔ | ✔ |
-| ESLint, Jest | Lỗi lint hoặc test | ✔ | ✔ |
-| SonarQube | Không đạt `Zomato-Gate` | ✔ | ✔ |
-| Trivy FS | HIGH/CRITICAL đã có bản vá trong thư viện chạy thật | ✔ | ✔ |
-| Trivy Config, kubeconform | Cấu hình sai mức HIGH/CRITICAL, manifest sai schema | ✔ | ✔ |
-| Trivy Image (trước khi push) | HIGH/CRITICAL đã có bản vá | ✔ | ✔ |
-| OWASP Dependency-Check | Không chặn | – | ✔ |
+| Gitleaks | Phát hiện secret | Có | Có |
+| ESLint, Vitest | Lỗi lint hoặc test (web và API) | Có | Có |
+| SonarQube | Không đạt `Zomato-Gate` | Có | Có |
+| Trivy FS | HIGH/CRITICAL đã có bản vá (gồm `devDependencies`) | Có | Có |
+| Trivy Config, kubeconform | Cấu hình sai mức HIGH/CRITICAL, manifest sai schema | Có | Có |
+| Trivy Image (trước khi push) | HIGH/CRITICAL đã có bản vá | Có | Có |
+| SBOM CycloneDX, OWASP ZAP DAST | Lưu artifact, không chặn | Có | Có |
+| Cosign ký digest | Lỗi ký hoặc xác thực | - | Có |
+| OWASP Dependency-Check | Không chặn | - | Có |
 
-Trong cụm, Kyverno chặn thêm ở `zomato-dev` và `zomato-prod`: Pod dùng image ngoài `iamduy06/zomato`, dùng tag `latest`, chạy root, cho phép leo thang đặc quyền hoặc thiếu khai báo tài nguyên.
+Trong cụm, Kyverno chặn thêm ở `zomato-dev` và `zomato-prod`: Pod dùng image ngoài `iamduy06/zomato`, `iamduy06/zomato-api`, `postgres:17-alpine`, dùng tag `latest`, chạy root, cho phép leo thang đặc quyền hoặc thiếu khai báo tài nguyên.
 
-**Giới hạn:** Trivy dùng `--ignore-unfixed`, nên lỗ hổng chưa có bản vá không làm build dừng mà chỉ hiện trong báo cáo. Bằng chứng từng cổng chặn được lỗi thật thuộc các kịch bản KB4–KB9 và KB12 trong [docs/KIEM_THU.md](docs/KIEM_THU.md), hiện chưa điền kết quả.
+Giới hạn: Trivy dùng `--ignore-unfixed`, nên lỗ hổng chưa có bản vá không làm build dừng mà chỉ hiện trong báo cáo. Bằng chứng từng cổng chặn được lỗi thật thuộc các kịch bản KB4-KB9 và KB12 trong [docs/KIEM_THU.md](docs/KIEM_THU.md), hiện chưa điền kết quả.
 
 ## 5. Diễn biến qua các đợt quét
 
@@ -134,21 +139,18 @@ Trivy FS tăng từ 17 lên 20 do `domutils` có 3 phát hiện mới; 17 phát 
 
 ## 6. Các biện pháp đã thực hiện
 
-- **Thư viện npm:** chạy `npm audit fix` và nâng `react-scripts` lên 5.0.1, loại các lỗi nặng như `lodash` (code injection), `shell-quote` (command injection), `loader-utils` (prototype pollution), `pbkdf2`, `sha.js`, `form-data`, `proxy-addr`, `immer`, `tough-cookie`, `flatted`.
-- **Base image:** đổi `node:16-alpine` (Node 16 hết vòng đời, Alpine 3.18.3 hết hỗ trợ) sang `node:20-alpine` (Node 20.20.2, Alpine 3.23.4). Image chạy bằng user không phải root (`USER node`) và có `HEALTHCHECK`.
-- **SonarQube:** xóa thuộc tính `color` bị lặp trong `Footer.scss`, từ 1 bug còn 0 (Reliability C lên A).
-- **Pipeline:** Quality Gate dừng pipeline khi không đạt; Trivy chuyển từ chỉ báo cáo sang chặn; image được quét trước khi đẩy; thêm Gitleaks và quét cấu hình; kiểm tra ngay từ Pull Request.
-- **Phân loại thư viện:** chuyển công cụ build sang `devDependencies`, để cổng chặn chỉ xét thư viện chạy thật.
-- **Build image:** dùng `--pull --no-cache` để `apk upgrade` luôn lấy bản vá Alpine mới.
-- **Triển khai:** Jenkins không có quyền vào cụm; image cố định bằng digest; container không chạy root, hệ thống file chỉ đọc, bỏ mọi capability.
-
-- **Sau bản `4-1164128`:** nâng gói build bằng `overrides`, đổi sang Node 24, thêm NetworkPolicy, ghi suppression OWASP cho `ejs` và `html-minifier-terser`, build lại `master` hằng tuần.
+- Thay `react-scripts 5.0.1` và `node:20-alpine` bằng Vite, Vitest và Node.js 24 giúp Trivy FS (gồm `devDependencies`) đạt 0 HIGH/CRITICAL cho cả frontend lẫn backend.
+- Frontend dùng `nginx/nginx-unprivileged:stable-alpine` (UID 101, filesystem chỉ đọc, đủ HTTP Security Headers và `/healthz`); backend dùng `node:24-alpine` (`USER node`, gỡ `npm`, `corepack`, `yarn`).
+- Xóa thuộc tính `color` bị lặp trong `Footer.scss` đưa bug SonarQube từ 1 về 0.
+- Pipeline chặn build khi Quality Gate đỏ hoặc Trivy gặp CVE trước khi push, đồng thời chạy Gitleaks, Trivy Config, kubeconform, SBOM CycloneDX, OWASP ZAP DAST và ký digest bằng Cosign.
+- Falco (`modern_ebpf`) và Falcosidekick gửi cảnh báo về Loki/Discord; NetworkPolicy 3 tầng (`web`, `api`, `db`) thêm `10.42.0.1/32` cho `cni0`; PostgreSQL bật `readOnlyRootFilesystem: true`.
+- Cấu hình Renovate Bot (`renovate.json`), Caddy HTTPS cho Jenkins, đóng cổng SonarQube 9000 (xem qua SSH tunnel), remote state S3 `AES256` kèm DynamoDB lock và ESO đồng bộ từ AWS SSM Parameter Store (Standard Tier).
 
 ## 7. Khuyến nghị
 
 Theo thứ tự ưu tiên:
 
-1. **Phát hành các thay đổi trên** rồi quét lại image.
-2. **Nâng SonarQube 9.9** lên bản còn hỗ trợ, rồi bỏ công cụ `node16` trên Jenkins. Node 16 hết hỗ trợ từ 11/09/2023, hiện chỉ dùng cho `sonar-scanner`.
-3. **Ký image bằng Cosign** và cho Kyverno kiểm tra chữ ký. Hiện Kyverno chỉ kiểm tra tên image, chưa chứng minh được image do pipeline tạo ra.
-4. **Thay `react-scripts`** bằng công cụ còn được bảo trì như Vite, để xử lý 5 phát hiện còn lại ở `domutils` (4) và `webpack-dev-middleware` (1).
+1. Sinh cặp key Cosign thật, nạp Jenkins Credentials (`cosign-key`, `cosign-password`), dán `cosign.pub` vào `zomato-image-signature.yaml` và đổi `Audit` sang `Enforce` sau build đầu tiên đã ký.
+2. Nâng SonarQube 9.9 lên bản còn hỗ trợ, rồi bỏ công cụ `node16` trên Jenkins.
+3. Khởi tạo remote state S3 (`terraform/bootstrap/`) và bật Caddy HTTPS trên máy CI (`scripts/https-ci.sh`).
+4. Cài GitHub App Mend Renovate cho repo để tự mở PR cập nhật gói định kỳ.

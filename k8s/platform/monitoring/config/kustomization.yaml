@@ -4,6 +4,7 @@ namespace: monitoring
 resources:
   - alerts.yaml
   - probe.yaml
+  - api-servicemonitor.yaml
 configMapGenerator:
   - name: dashboard-zomato
     files: [zomato-overview.json]

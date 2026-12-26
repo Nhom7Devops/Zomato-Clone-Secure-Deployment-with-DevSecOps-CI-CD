@@ -7,10 +7,15 @@ resources:
 replicas:
   - name: zomato
     count: 1
+  - name: zomato-api
+    count: 1
 # Giá trị dưới đây chỉ là chỗ giữ. Khi phát hành, Jenkins (scripts/release-gitops.sh)
 # ghi tag và digest thật vào nhánh "gitops"; Argo CD đọc nhánh đó, không đọc master.
 images:
   - name: iamduy06/zomato
+    newTag: "0-placeholder"
+    digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+  - name: iamduy06/zomato-api
     newTag: "0-placeholder"
     digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"
 patches:

@@ -1,15 +1,17 @@
-# 📈 Giám sát
+# Giám sát
 
-Prometheus, Grafana, Loki, Alertmanager chạy trong cụm Kubernetes và do Argo CD quản lý. Cấu hình nằm ở `k8s/platform/`. Thư mục này chỉ còn script cài Node Exporter cho máy CI.
+Prometheus, Grafana, Loki, Tempo và Alertmanager chạy trong cụm Kubernetes do Argo CD quản lý. Cấu hình nằm ở `k8s/platform/`. Thư mục này chỉ giữ script cài Node Exporter cho máy CI.
 
 ```
-Máy CI:   Jenkins :8080/prometheus, Node Exporter :9100 ──┐ (mạng nội bộ)
-Cụm:      kube-state-metrics, Node Exporter, Argo CD ─────┼─► Prometheus ─► Alertmanager ─► Discord
-          Blackbox gửi HTTP tới app dev/prod ─────────────┘        │
-          log của Pod ─► Alloy ─► Loki ────────────────────────────┴─► Grafana
+Máy CI:   Jenkins :8080/prometheus, Node Exporter :9100 --+ (mạng nội bộ)
+Cụm:      kube-state-metrics, Node Exporter, Argo CD -----+-> Prometheus -> Alertmanager -> Discord
+          Blackbox gọi HTTP tới app dev/prod -------------+       |
+          log của Pod (gồm Falco) -> Alloy -> Loki ---------------+-> Grafana
+          OTLP Traces từ zomato-api -> Tempo ---------------------+
+          Falco eBPF -> Falcosidekick -> Loki + Discord
 ```
 
-App là web tĩnh, không có backend, nên nhóm không thu thập trace. Thay vào đó Blackbox Exporter gọi app mỗi 30 giây để đo có phản hồi hay không và mất bao lâu.
+Blackbox Exporter gọi app mỗi 30 giây để đo trạng thái HTTP và thời gian phản hồi. Backend `zomato-api` xuất `/metrics` cho Prometheus và gửi trace OTLP HTTP về Tempo.
 
 ## Cấu hình ban đầu
 

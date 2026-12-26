@@ -79,3 +79,25 @@ spec:
           labels: { severity: warning }
           annotations:
             summary: 'Application {{ $labels.name }} trên Argo CD ở trạng thái Degraded.'
+        - alert: ZomatoApiDown
+          expr: kube_deployment_status_replicas_available{namespace="zomato-prod", deployment="zomato-api"} == 0
+          for: 2m
+          labels: { severity: critical }
+          annotations:
+            summary: Không còn Pod zomato-api nào sẵn sàng ở zomato-prod.
+        - alert: ZomatoApiHighErrorRate
+          expr: |
+            sum by (namespace) (rate(zomato_http_requests_total{status=~"5.."}[5m]))
+              /
+            clamp_min(sum by (namespace) (rate(zomato_http_requests_total[5m])), 0.001) > 0.05
+          for: 5m
+          labels: { severity: critical }
+          annotations:
+            summary: 'Tỉ lệ lỗi 5xx của zomato-api ở {{ $labels.namespace }} vượt 5%.'
+        - alert: ZomatoApiSlowP95
+          expr: |
+            histogram_quantile(0.95, sum by (le, namespace) (rate(zomato_http_request_duration_seconds_bucket[5m]))) > 0.5
+          for: 5m
+          labels: { severity: warning }
+          annotations:
+            summary: 'Độ trễ p95 của zomato-api ở {{ $labels.namespace }} vượt 500ms.'

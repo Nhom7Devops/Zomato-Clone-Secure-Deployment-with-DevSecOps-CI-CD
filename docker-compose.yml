@@ -1,0 +1,55 @@
+# Chạy thử full-stack ở máy local
+services:
+  zomato-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: zomato
+      POSTGRES_USER: zomato
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-localdev_pg_change_me}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U zomato -d zomato"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    volumes:
+      - zomato-pgdata:/var/lib/postgresql/data
+
+  zomato-api:
+    build:
+      context: ./backend
+    depends_on:
+      zomato-db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: development
+      PORT: 4000
+      DATABASE_URL: postgres://zomato:${POSTGRES_PASSWORD:-localdev_pg_change_me}@zomato-db:5432/zomato
+      JWT_SECRET: ${JWT_SECRET:-localdev_jwt_change_me_at_least_32_chars}
+    command: ["sh", "-c", "node src/migrate.js && node src/server.js"]
+    ports:
+      - "4000:4000"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:4000/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  zomato-web:
+    build:
+      context: .
+    depends_on:
+      zomato-api:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m
+      - /var/cache/nginx:size=32m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "3000:3000"
+
+volumes:
+  zomato-pgdata:
