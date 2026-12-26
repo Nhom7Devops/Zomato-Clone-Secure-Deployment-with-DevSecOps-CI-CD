@@ -1,0 +1,16 @@
+# Kyverno rút gọn cho cụm 1 node 8GB RAM: chỉ giữ phần chặn (admission) và báo cáo.
+admissionController:
+  replicas: 1
+  container:
+    resources:
+      requests: { cpu: 50m, memory: 128Mi }
+      limits: { memory: 384Mi }
+reportsController:
+  enabled: true
+  resources:
+    requests: { cpu: 20m, memory: 64Mi }
+    limits: { memory: 256Mi }
+backgroundController:
+  enabled: false # chỉ cần cho policy generate/mutate
+cleanupController:
+  enabled: false # chỉ cần cho CleanupPolicy

@@ -1,6 +1,9 @@
 # Copy thành terraform.tfvars rồi sửa (terraform.tfvars KHÔNG được commit)
 aws_region    = "ap-southeast-1"
-instance_type = "t2.large"
+
+# Tài khoản AWS gói Free không chạy được t2.large => dùng m7i-flex.large cho cả 2 máy
+instance_type     = "m7i-flex.large" # máy CI: Jenkins, SonarQube
+k8s_instance_type = "m7i-flex.large" # máy Kubernetes: k3s, Argo CD, app, giám sát
 
 # Nên giới hạn SSH về IP của bạn: curl ifconfig.me  =>  "x.x.x.x/32"
 ssh_cidr     = "0.0.0.0/0"

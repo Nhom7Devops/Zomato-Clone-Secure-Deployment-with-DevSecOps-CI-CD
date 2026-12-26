@@ -1,9 +1,9 @@
 #!/bin/bash
-# Cài Caddy làm reverse proxy HTTPS cho 2 link web Zomato (Docker và Kubernetes).
-# Jenkins, SonarQube, Grafana, Prometheus giữ nguyên http://<IP>:<cổng>.
+# Cài Caddy làm reverse proxy HTTPS cho 2 môi trường của Zomato (prod và dev).
+# Chạy trên EC2 Kubernetes. Argo CD, Grafana, Prometheus chỉ xem qua SSH tunnel.
 # Caddy tự xin và tự gia hạn chứng chỉ Let's Encrypt (không cần certbot).
 #
-# Cách dùng (trên EC2):  sudo bash scripts/https.sh <tên-miền-gốc>
+# Cách dùng (trên EC2 Kubernetes):  sudo bash scripts/https.sh <tên-miền-gốc>
 #   vd: sudo bash scripts/https.sh 18-141-104-170.sslip.io
 # Không truyền tham số => tự dùng <ip-public>.sslip.io (miễn phí, không cần đăng ký).
 #
@@ -35,11 +35,11 @@ cat > /etc/caddy/Caddyfile <<EOF
 # Sinh bởi scripts/https.sh. Sửa xong chạy: sudo systemctl reload caddy
 
 $DOMAIN, zomato.$DOMAIN {
-    reverse_proxy localhost:3000
+    reverse_proxy localhost:30080
 }
 
-k8s.$DOMAIN {
-    reverse_proxy localhost:30080
+dev.$DOMAIN {
+    reverse_proxy localhost:30081
 }
 EOF
 
@@ -48,7 +48,7 @@ systemctl enable caddy
 systemctl restart caddy
 
 echo ">> Xong. Các địa chỉ HTTPS:"
-for s in zomato k8s; do
+for s in zomato dev; do
   echo "   https://$s.$DOMAIN"
 done
 echo ">> Chứng chỉ được cấp ở lần truy cập đầu (vài giây). Log: sudo journalctl -u caddy -f"

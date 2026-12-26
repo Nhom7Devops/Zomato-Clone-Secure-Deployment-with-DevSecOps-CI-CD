@@ -1,49 +1,82 @@
-## Cấu trúc
+# ☸️ Kubernetes và GitOps
 
-| File | Mô tả |
+| Thư mục | Nội dung |
 |---|---|
-| `namespace.yaml` | Tạo namespace riêng `zomato` |
-| `deployment.yaml` | Triển khai 2 replicas, giới hạn CPU/RAM (`100m/128Mi` – `300m/256Mi`), `livenessProbe` & `readinessProbe` ở cổng `3000` |
-| `service.yaml` | Service kiểu `NodePort` mở cổng `30080` |
+| `base/` | Deployment, Service dùng chung |
+| `overlays/dev`, `overlays/prod` | Phần khác nhau giữa 2 môi trường |
+| `argocd/` | Các Application và AppProject. Argo CD tự nạp cả thư mục này |
+| `bootstrap/` | `root-app.yaml`, áp dụng tay 1 lần (đã có trong `scripts/argocd.sh`) |
+| `platform/` | Kyverno, kube-prometheus-stack, Loki, Alloy, luật cảnh báo, dashboard |
 
-## 1. Cài đặt k3s trên EC2 (chỉ làm 1 lần)
+## Dev và prod
 
-1. Tạo Swap 2GB phòng tràn RAM khi Jenkins chạy cùng lúc với k3s:
-   ```bash
-   sudo fallocate -l 2G /swapfile
-   sudo chmod 600 /swapfile
-   sudo mkswap /swapfile
-   sudo swapon /swapfile
-   echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
-   ```
-2. Cài k3s (tắt Traefik để tiết kiệm RAM):
-   ```bash
-   curl -sfL https://get.k3s.io | INSTALL_K3S_EXEC="--disable traefik" sh -
-   ```
-3. Cấp quyền `kubectl` cho user `ubuntu` và user `jenkins`:
-   ```bash
-   mkdir -p ~/.kube
-   sudo cp /etc/rancher/k3s/k3s.yaml ~/.kube/config
-   sudo chown -R ubuntu:ubuntu ~/.kube
-   chmod 600 ~/.kube/config
-   echo 'export KUBECONFIG="$HOME/.kube/config"' >> ~/.bashrc
+| | dev | prod |
+|---|---|---|
+| Namespace / cổng | `zomato-dev` / `30081` | `zomato-prod` / `30080` |
+| Đồng bộ | Tự động (prune, selfHeal) | Thủ công: APP DIFF → SYNC |
+| Số Pod | 1 | 2, kèm PodDisruptionBudget |
+| Image | cùng tag và digest | cùng tag và digest |
 
-   sudo mkdir -p /var/lib/jenkins/.kube
-   sudo cp /etc/rancher/k3s/k3s.yaml /var/lib/jenkins/.kube/config
-   sudo chown -R jenkins:jenkins /var/lib/jenkins/.kube
-   sudo chmod 600 /var/lib/jenkins/.kube/config
+## Cơ chế phát hành
 
-   printf '[Service]\nEnvironment="KUBECONFIG=/var/lib/jenkins/.kube/config"\n' | sudo tee /etc/systemd/system/jenkins.service.d/kubeconfig.conf
-   sudo systemctl daemon-reload
-   sudo systemctl restart jenkins
-   ```
-4. Mở cổng TCP `30080` trong Security Group AWS (`terraform/variables.tf` hoặc AWS Console).
+1. Jenkins chép `k8s/` từ commit của `master` sang nhánh `gitops`, ghi tag và digest vào cả hai overlay trong **một** commit (`scripts/release-gitops.sh`).
+2. Argo CD hỏi Git mỗi 60 giây, thấy commit mới thì tự đồng bộ `zomato-dev`.
+3. `zomato-prod` hiện *OutOfSync* và chờ người duyệt.
 
-## 2. Triển khai & Kiểm tra
+`newTag: "0-placeholder"` trên `master` là cố ý. Đừng sửa tay, và đừng `kubectl apply -k` trực tiếp từ `master`.
+
+**Vì sao dùng nhánh `gitops` thay vì ghi thẳng vào `master`:** `master` có ruleset bắt buộc Pull Request, và commit của Jenkins vào `master` sẽ kích hoạt lại chính Jenkins, tạo vòng lặp.
+
+## Thứ tự triển khai (sync wave)
+
+| Wave | Application |
+|---|---|
+| 0 | `kyverno` |
+| 1 | `kyverno-policies` |
+| 2 | `zomato-dev` |
+| 3 | `monitoring` |
+| 4 | `blackbox`, `monitoring-config`, `loki` |
+| 5 | `alloy` |
+| 6 | `zomato-prod` |
+
+App `root` ở trạng thái *Progressing* cho tới khi `zomato-prod` được SYNC lần đầu. Đây là hành vi bình thường.
+
+## Thao tác thường dùng
 
 ```bash
-kubectl apply -f k8s/
-kubectl get pods,svc -n zomato
+# Mật khẩu Argo CD và Grafana (user: admin), chạy trên máy Kubernetes
+kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d; echo
+kubectl -n monitoring get secret grafana-admin -o jsonpath='{.data.admin-password}' | base64 -d; echo
+
+# Trạng thái chung
+kubectl -n argocd get applications
+kubectl get pods -A
 ```
 
-Truy cập ứng dụng: `http://18.141.104.170:30080`
+**Đưa lên prod:** kiểm tra app ở cổng `30081` → Argo CD → `zomato-prod` → *APP DIFF*, đối chiếu tag → *SYNC*.
+
+**Rollback:**
+```bash
+git fetch origin && git switch gitops && git pull
+git log --oneline                 # tìm commit "release: ..." bị lỗi
+git revert --no-edit <commit> && git push
+```
+Dev tự về bản cũ; prod cần bấm SYNC. Sau đó sửa lỗi trên `master`, vì lần phát hành tiếp theo sẽ lấy lại nội dung từ `master`.
+
+**Kiểm tra manifest trước khi mở PR** (cần Docker): `bash scripts/validate-manifests.sh`
+
+## Chính sách Kyverno
+
+`zomato-pod-security` **chặn** Pod trong `zomato-dev`, `zomato-prod` nếu: image không từ `iamduy06/zomato`, dùng tag `latest`, chạy privileged hoặc bằng root, thiếu `requests` CPU/RAM.
+
+`failurePolicy: Ignore`: khi Kyverno đang tắt thì Pod vẫn tạo được. Đây là đánh đổi để cụm 1 node không bị khóa khi khởi động lại.
+
+## Cài lại bằng tay
+
+```bash
+sudo bash scripts/k3s.sh
+sudo bash scripts/argocd.sh <IP nội bộ máy CI>    # terraform output ci_private_ip
+sudo bash scripts/platform-secrets.sh             # webhook Discord cho cảnh báo
+```
+
+Repo private: thêm repo vào Argo CD (*Settings → Repositories*) bằng token chỉ có quyền đọc.

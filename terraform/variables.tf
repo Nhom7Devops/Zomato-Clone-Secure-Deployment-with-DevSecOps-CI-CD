@@ -11,7 +11,7 @@ variable "project_name" {
 }
 
 variable "instance_type" {
-  description = "Loại EC2 (Jenkins + SonarQube + Docker cần >= 8GB RAM)"
+  description = "Loại EC2 cho máy CI (Jenkins + SonarQube + Docker cần >= 8GB RAM)"
   type        = string
   default     = "t2.large"
 }
@@ -35,17 +35,31 @@ variable "allowed_cidr" {
 }
 
 variable "app_ports" {
-  # Prometheus (9090) và Node Exporter (9100) không có xác thực -> không mở, xem qua SSH tunnel
-  description = "Các cổng TCP mở ra ngoài (ngoài cổng 22)"
+  # Node Exporter (9100) không có xác thực -> chỉ mở cho máy Kubernetes (main.tf)
+  description = "Các cổng TCP của máy CI mở ra ngoài (ngoài cổng 22)"
   type        = map(number)
   default = {
-    http      = 80  # Caddy: Let's Encrypt xác thực + chuyển hướng sang HTTPS
-    https     = 443 # Caddy: HTTPS cho mọi dịch vụ
     jenkins   = 8080
     sonarqube = 9000
-    app       = 3000
-    grafana   = 3001
-    k8s_app   = 30080
+  }
+}
+
+variable "k8s_instance_type" {
+  description = "Loại EC2 cho máy Kubernetes (cần >= 8GB RAM; m7i-flex.large dùng được với tài khoản AWS gói Free)"
+  type        = string
+  default     = "m7i-flex.large"
+}
+
+variable "k8s_app_ports" {
+  # Argo CD (30443), Grafana (30301), Prometheus (30909), Alertmanager (30903)
+  # cố ý không có ở đây: xem qua SSH tunnel (terraform output admin_tunnel_command)
+  description = "Các cổng TCP của máy Kubernetes mở ra ngoài (ngoài cổng 22)"
+  type        = map(number)
+  default = {
+    http     = 80 # Caddy: Let's Encrypt xác thực + chuyển hướng sang HTTPS
+    https    = 443
+    app_prod = 30080
+    app_dev  = 30081
   }
 }
 
@@ -68,7 +82,7 @@ variable "repo_branch" {
 }
 
 variable "install_tools" {
-  description = "true => user_data tự cài Jenkins, Docker + SonarQube, Trivy, Prometheus, Grafana"
+  description = "true => user_data tự cài công cụ trên cả 2 máy"
   type        = bool
   default     = true
 }

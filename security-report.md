@@ -2,6 +2,8 @@
 
 > Số liệu lấy từ **Jenkins build `zomato #17`** (06/12/2026, 08:03 UTC, kết quả SUCCESS), commit `6ad45ac` trên nhánh `master` (PR #18). Các file gốc nằm ở mục Build Artifacts của build #17.
 
+> **Lưu ý:** số liệu dưới đây thuộc pipeline cũ. Pipeline mới có thêm Gitleaks, quét cấu hình, và Trivy chặn thay vì chỉ báo cáo (xem `Jenkinsfile`). Cần cập nhật báo cáo sau build đầu tiên của pipeline mới.
+
 ## 1. Công cụ và phạm vi
 
 | Công cụ | Đối tượng quét | Cấu hình trong pipeline |

@@ -73,6 +73,18 @@ resource "aws_security_group" "this" {
     }
   }
 
+  # Prometheus trong cụm lấy metrics của máy CI qua mạng nội bộ
+  dynamic "ingress" {
+    for_each = { jenkins-metrics = 8080, node-exporter = 9100 }
+    content {
+      description     = ingress.key
+      from_port       = ingress.value
+      to_port         = ingress.value
+      protocol        = "tcp"
+      security_groups = [aws_security_group.k8s.id]
+    }
+  }
+
   egress {
     description = "All outbound"
     from_port   = 0
@@ -87,7 +99,7 @@ resource "aws_security_group" "this" {
 }
 
 # ---------------------------------------------------------------------------
-# EC2
+# EC2 máy CI: Jenkins + SonarQube + Docker (cụm Kubernetes nằm ở k8s.tf)
 # ---------------------------------------------------------------------------
 resource "aws_instance" "this" {
   ami                    = data.aws_ami.ubuntu.id

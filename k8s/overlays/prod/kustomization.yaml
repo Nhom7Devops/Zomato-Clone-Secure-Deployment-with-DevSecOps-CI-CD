@@ -1,0 +1,24 @@
+# Môi trường prod: chỉ đồng bộ khi có người bấm SYNC
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: zomato-prod
+resources:
+  - ../../base
+  - pdb.yaml
+replicas:
+  - name: zomato
+    count: 2
+# Giá trị dưới đây chỉ là chỗ giữ. Khi phát hành, Jenkins (scripts/release-gitops.sh)
+# ghi tag và digest thật vào nhánh "gitops"; Argo CD đọc nhánh đó, không đọc master.
+images:
+  - name: iamduy06/zomato
+    newTag: "0-placeholder"
+    digest: "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+patches:
+  - target:
+      kind: Service
+      name: zomato
+    patch: |-
+      - op: add
+        path: /spec/ports/0/nodePort
+        value: 30080

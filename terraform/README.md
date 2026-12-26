@@ -1,24 +1,19 @@
 # 🏗 Terraform – Hạ tầng AWS (TV1)
 
-Tạo **1 EC2 Ubuntu 22.04 (`t2.large`, 30GB gp3)** trong VPC mặc định, kèm Security Group, Key pair và `user_data` tự cài toàn bộ công cụ của đồ án.
+Tạo **2 EC2 Ubuntu 22.04** trong VPC mặc định, kèm Security Group, Elastic IP, Key pair và `user_data` tự cài công cụ.
 
-## Tài nguyên được tạo
+| | Máy CI (`main.tf`) | Máy Kubernetes (`k8s.tf`) |
+|---|---|---|
+| Chạy gì | Jenkins, SonarQube, Docker, Trivy, Node Exporter | k3s, Argo CD, app dev/prod, Kyverno, Prometheus, Grafana, Loki |
+| Cổng mở ra ngoài | `22`, `8080`, `9000` | `22`, `80`, `443`, `30080` (prod), `30081` (dev) |
+| Chỉ mở nội bộ | `8080`, `9100` cho Prometheus của máy Kubernetes | – |
+| Script cài đặt | `jenkins.sh`, `docker-sonar.sh`, `trivy.sh`, `install-monitoring.sh` | `k3s.sh`, `argocd.sh` |
 
-| Tài nguyên | Mô tả |
-|---|---|
-| `aws_instance.this` | EC2 Ubuntu 22.04, ổ 30GB mã hoá, bắt buộc IMDSv2 |
-| `aws_security_group.this` | Mở `22` (SSH), `8080` Jenkins, `9000` SonarQube, `3000` App, `3001` Grafana, `30080` App trên k8s, `80`/`443` HTTPS. Không mở `9090` Prometheus và `9100` Node Exporter (xem Prometheus qua SSH tunnel: `terraform output prometheus_tunnel_command`) |
-| `aws_key_pair.this` | Dùng public key có sẵn, hoặc tự sinh → lưu `zomato-devsecops-key.pem` |
-| `aws_budgets_budget.monthly` | (tuỳ chọn) gửi email khi chi phí vượt ngưỡng |
+Vì sao tách 2 máy: Jenkins và SonarQube rất tốn RAM khi build, tách ra thì build không làm app bị chậm hoặc bị tắt. Máy CI cũng không còn giữ kubeconfig của cụm.
 
-`user_data` (`user_data.sh.tftpl`) clone repo nhóm về `/opt/zomato-devsecops` rồi lần lượt chạy:
+Argo CD, Grafana, Prometheus, Alertmanager không mở cổng, xem bằng `terraform output -raw admin_tunnel_command`.
 
-1. `scripts/jenkins.sh` – Java 17 + Jenkins
-2. `scripts/docker-sonar.sh` – Docker + SonarQube container
-3. `scripts/trivy.sh` – Trivy
-4. `monitoring/install-monitoring.sh` – Prometheus + Node Exporter + Grafana
-
-Một bước lỗi không làm dừng các bước sau. Log: `/var/log/user-data.log`.
+Cả hai ổ đĩa đều mã hóa và bắt buộc IMDSv2. Ngoài ra có `aws_budgets_budget.monthly` (tùy chọn) gửi email khi chi phí vượt ngưỡng.
 
 ## Yêu cầu
 
@@ -45,7 +40,7 @@ Cài đặt mất khoảng **10–15 phút** sau khi `apply` xong. Kiểm tra:
 
 ```bash
 ssh -i zomato-devsecops-key.pem ubuntu@<PUBLIC_IP>
-sudo tail -f /var/log/user-data.log            # chờ dòng "user_data hoàn tất"
+sudo tail -f /var/log/user-data.log            # chờ dòng "user_data hoàn tất" (máy K8s: "kết thúc")
 sudo cat /var/lib/jenkins/secrets/initialAdminPassword
 ```
 
@@ -54,12 +49,12 @@ sudo cat /var/lib/jenkins/secrets/initialAdminPassword
 
 ## Quản lý chi phí 💰
 
-`t2.large` ≈ **0,09 USD/giờ** (~2 USD/ngày nếu chạy liên tục) + ổ 30GB.
+Chi phí gồm 2 EC2, 2 ổ gp3, 2 địa chỉ IPv4 công khai, nên khoảng **gấp đôi** bản 1 máy. Tính giá hiện hành bằng [AWS Pricing Calculator](https://calculator.aws/). Tài khoản gói Free không chạy được `t2.large`, dùng `m7i-flex.large` cho cả hai máy; credit sẽ hết nhanh gấp đôi nếu quên tắt.
 
 | Khi nào | Lệnh |
 |---|---|
-| Cuối mỗi buổi làm việc | `aws ec2 stop-instances --instance-ids $(terraform output -raw instance_id)` |
-| Bắt đầu buổi mới | `aws ec2 start-instances --instance-ids $(terraform output -raw instance_id)` rồi `terraform refresh && terraform output public_ip` (IP đổi sau mỗi lần Start) |
+| Cuối mỗi buổi làm việc | `aws ec2 stop-instances --instance-ids $(terraform output -json instance_ids \| jq -r '.[]')` |
+| Bắt đầu buổi mới | `aws ec2 start-instances --instance-ids $(terraform output -json instance_ids \| jq -r '.[]')` (Elastic IP giữ nguyên địa chỉ) |
 | Kết thúc đồ án | `terraform destroy` |
 
 Đặt `budget_email` trong `terraform.tfvars` để nhận email khi chi phí tháng vượt 80% ngưỡng `budget_limit_usd`.

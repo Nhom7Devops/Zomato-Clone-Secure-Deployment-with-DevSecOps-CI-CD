@@ -1,0 +1,21 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: zomato-prod
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "6"
+spec:
+  project: zomato
+  source:
+    repoURL: https://github.com/Nhom7Devops/Zomato-Clone-Secure-Deployment-with-DevSecOps-CI-CD.git
+    targetRevision: gitops
+    path: k8s/overlays/prod
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: zomato-prod
+  # KHÔNG có "automated": phải mở APP DIFF, đối chiếu tag rồi bấm SYNC.
+  # Đặt ở wave cuối vì Application chưa SYNC lần đầu có trạng thái Missing.
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=true
