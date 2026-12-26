@@ -32,12 +32,12 @@ Lý do dùng nhánh `gitops` thay vì ghi thẳng vào `master`: nhánh `master`
 | Wave | Application |
 |---|---|
 | 0 | `kyverno`, `external-secrets` |
-| 1 | `kyverno-policies`, `external-secrets-config` |
+| 1 | `kyverno-policies` |
 | 2 | `zomato-dev` |
 | 3 | `monitoring` |
 | 4 | `blackbox`, `monitoring-config`, `loki`, `tempo` |
 | 5 | `alloy`, `falco` |
-| 6 | `zomato-prod` |
+| 6 | `zomato-prod`, `external-secrets-config` |
 
 App `root` ở trạng thái *Progressing* cho tới khi `zomato-prod` được SYNC lần đầu. Đây là hành vi bình thường.
 
