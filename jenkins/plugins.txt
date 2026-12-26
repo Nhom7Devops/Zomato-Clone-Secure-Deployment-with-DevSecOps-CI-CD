@@ -1,0 +1,15 @@
+configuration-as-code
+job-dsl
+workflow-aggregator
+github-branch-source
+sonar
+nodejs
+dependency-check-jenkins-plugin
+docker-workflow
+docker-plugin
+prometheus
+timestamper
+ws-cleanup
+credentials-binding
+eclipse-temurin-installer
+pipeline-stage-view
