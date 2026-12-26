@@ -1,4 +1,4 @@
-# 📈 Giám sát
+# Giám sát
 
 Prometheus, Grafana, Loki, Alertmanager chạy trong cụm Kubernetes và do Argo CD quản lý. Cấu hình nằm ở `k8s/platform/`. Thư mục này chỉ còn script cài Node Exporter cho máy CI.
 
@@ -6,7 +6,8 @@ Prometheus, Grafana, Loki, Alertmanager chạy trong cụm Kubernetes và do Arg
 Máy CI:   Jenkins :8080/prometheus, Node Exporter :9100 ──┐ (mạng nội bộ)
 Cụm:      kube-state-metrics, Node Exporter, Argo CD ─────┼─► Prometheus ─► Alertmanager ─► Discord
           Blackbox gửi HTTP tới app dev/prod ─────────────┘        │
-          log của Pod ─► Alloy ─► Loki ────────────────────────────┴─► Grafana
+          log của Pod (gồm cả Falco) ─► Alloy ─► Loki ───────────────┴─► Grafana
+          Falco eBPF ─► Falcosidekick ─► Loki + Discord
 ```
 
 App là web tĩnh, không có backend, nên nhóm không thu thập trace. Thay vào đó Blackbox Exporter gọi app mỗi 30 giây để đo có phản hồi hay không và mất bao lâu.

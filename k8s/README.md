@@ -1,4 +1,4 @@
-# ☸️ Kubernetes và GitOps
+# Kubernetes và GitOps
 
 | Thư mục | Nội dung |
 |---|---|
@@ -13,8 +13,8 @@
 | | dev | prod |
 |---|---|---|
 | Namespace / cổng | `zomato-dev` / `30081` | `zomato-prod` / `30080` |
-| Đồng bộ | Tự động (prune, selfHeal) | Thủ công: APP DIFF → SYNC |
-| Số Pod | 1 | 2, kèm PodDisruptionBudget |
+| Đồng bộ | Tự động (prune, selfHeal) | Thủ công: APP DIFF -> SYNC |
+| Số Pod | 1 | 2 (HPA tự scale `2 -> 5` khi CPU > 65%), kèm PodDisruptionBudget |
 | Image | cùng tag và digest | cùng tag và digest |
 
 ## Cơ chế phát hành
@@ -36,7 +36,7 @@
 | 2 | `zomato-dev` |
 | 3 | `monitoring` |
 | 4 | `blackbox`, `monitoring-config`, `loki` |
-| 5 | `alloy` |
+| 5 | `alloy`, `falco` |
 | 6 | `zomato-prod` |
 
 App `root` ở trạng thái *Progressing* cho tới khi `zomato-prod` được SYNC lần đầu. Đây là hành vi bình thường.
@@ -53,7 +53,7 @@ kubectl -n argocd get applications
 kubectl get pods -A
 ```
 
-**Đưa lên prod:** kiểm tra app ở cổng `30081` → Argo CD → `zomato-prod` → *APP DIFF*, đối chiếu tag → *SYNC*.
+**Đưa lên prod:** kiểm tra app ở cổng `30081` -> Argo CD -> `zomato-prod` -> *APP DIFF*, đối chiếu tag -> *SYNC*.
 
 **Rollback:**
 ```bash
@@ -65,15 +65,17 @@ Dev tự về bản cũ; prod cần bấm SYNC. Sau đó sửa lỗi trên `mast
 
 **Kiểm tra manifest trước khi mở PR** (cần Docker): `bash scripts/validate-manifests.sh`
 
-## Chính sách Kyverno
+## Chính sách Kyverno & Bảo mật Runtime
 
-`zomato-pod-security` **chặn** Pod trong `zomato-dev`, `zomato-prod` nếu: image không từ `iamduy06/zomato`, dùng tag `latest`, chạy privileged hoặc bằng root, thiếu `requests` CPU/RAM.
+- `zomato-pod-security` **chặn** Pod trong `zomato-dev`, `zomato-prod` nếu: image không từ `iamduy06/zomato`, dùng tag `latest`, chạy privileged hoặc bằng root, thiếu `requests` CPU/RAM.
+- `zomato-image-signature` xác thực chữ ký **Cosign** cho digest của image (`verifyImages`). Mặc định ở chế độ `Audit` cho tới khi nhóm sinh cặp key Cosign, nạp `cosign-key` / `cosign-password` lên Jenkins, dán `cosign.pub` thật vào policy và đổi sang `Enforce`.
+- **Falco (`modern_ebpf`) + Falcosidekick** giám sát hành vi runtime trong `zomato-dev`, `zomato-prod` (mở shell, đọc `/etc/passwd` hoặc `/etc/shadow`, chạy `curl`/`wget`/`nc` bất thường) và gửi cảnh báo về Loki + Discord.
 
 `failurePolicy: Ignore`: khi Kyverno đang tắt thì Pod vẫn tạo được. Đây là đánh đổi để cụm 1 node không bị khóa khi khởi động lại.
 
 ## Tách mạng dev và prod
 
-NetworkPolicy `zomato` chỉ cho vào cổng 3000 từ bên ngoài cụm (NodePort) và từ namespace `monitoring`. Pod khác trong cụm không gọi được vào app, và app không gọi ra ngoài. Dải `10.42.0.0/16` là dải IP Pod mặc định của k3s; đổi `--cluster-cidr` thì phải sửa theo.
+NetworkPolicy `zomato` chỉ cho vào cổng 3000 từ bên ngoài cụm (NodePort), gateway `cni0` (`10.42.0.1/32` cho Caddy / `localhost:30080` sau SNAT) và từ namespace `monitoring` (Blackbox). Pod khác trong cụm không gọi được vào app, và app không gọi ra ngoài. Dải `10.42.0.0/16` là dải IP Pod mặc định của k3s; đổi `--cluster-cidr` thì phải sửa theo.
 
 ## Cài lại bằng tay
 
@@ -83,4 +85,4 @@ sudo bash scripts/argocd.sh <IP nội bộ máy CI>    # terraform output ci_pri
 sudo bash scripts/platform-secrets.sh             # webhook Discord cho cảnh báo
 ```
 
-Repo private: thêm repo vào Argo CD (*Settings → Repositories*) bằng token chỉ có quyền đọc.
+Repo private: thêm repo vào Argo CD (*Settings -> Repositories*) bằng token chỉ có quyền đọc.

@@ -16,9 +16,13 @@ Mỗi cổng kiểm soát có một kịch bản chứng minh nó hoạt động
 | KB8 | PR bỏ `securityContext` của Deployment | *Config Scan* đỏ | |
 | KB9 | Tạo Pod vi phạm trong `zomato-dev` | Kyverno từ chối | |
 | KB12 | Gọi app prod từ Pod dev | Bị NetworkPolicy chặn, trong khi người dùng và Blackbox vẫn truy cập được | |
+| KB13 | Tạo Pod dùng image chưa được Cosign ký (sau khi bật `Enforce`) | Kyverno `verifyImages` từ chối tạo Pod | |
+| KB14 | Kiểm tra HTTP Security Headers & báo cáo OWASP ZAP DAST | Đủ `CSP`, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `/healthz` trả `{"status":"ok"}`, artifact `zap-report.html` có sẵn | |
+| KB15 | Chạy `kubectl exec` mở shell trong Pod `zomato-dev` | Falco (`modern_ebpf`) phát hiện và Falcosidekick gửi cảnh báo về Discord + Loki | |
 | **C** | **Vận hành** | | |
 | KB10 | Đổi số Pod dev bằng `kubectl scale` | Argo CD tự đưa về 1. Đo: thời gian | |
 | KB11 | Cho prod về 0 Pod | Discord nhận cảnh báo, rồi nhận tin khắc phục. Đo: thời gian | |
+| KB16 | Bắn tải vào `zomato-prod` bằng `scripts/load-test.sh` | HPA tự scale Pod từ `2 -> 5` khi CPU > 65%, Argo CD không kéo ngược lại | |
 
 > PR thử nghiệm: đặt tên nhánh `test/kb<số>`, chụp kết quả rồi **đóng PR, không merge**.
 
@@ -64,4 +68,31 @@ Trên Prometheus, `probe_success{job="zomato-http"}` vẫn phải bằng 1.
 **KB11.** Prod không tự đồng bộ nên Argo CD không tự sửa. Chờ hơn 2 phút để cảnh báo bật, sau đó bấm SYNC để khôi phục.
 ```bash
 kubectl -n zomato-prod scale deployment zomato --replicas=0
+```
+
+**KB13.** Trước tiên hoàn tất hướng dẫn thay `cosign.pub` thật và đổi `validationFailureAction: Enforce` trong `k8s/platform/kyverno/policies/zomato-image-signature.yaml`. Sau đó thử tạo Pod dùng tag của image cũ chưa ký (hoặc bản đẩy tay lên Docker Hub):
+```bash
+kubectl -n zomato-dev run kb13 --image=iamduy06/zomato:<tag-chua-ky>
+# Mong đợi: Kyverno từ chối vì thiếu chữ ký Cosign hợp lệ
+kubectl -n zomato-dev get pod kb13     # NotFound
+```
+
+**KB14.** Kiểm tra header thực tế trên dev/prod và mở artifact `zap-report.html` của build Jenkins gần nhất:
+```bash
+curl -sI http://<IP_K8S>:30081/
+curl -s http://<IP_K8S>:30081/healthz   # {"status":"ok"}
+```
+
+**KB15.** Mở shell trong Pod `zomato-dev` để kích hoạt custom rule của Falco:
+```bash
+kubectl -n zomato-dev exec -it deploy/zomato -- /bin/sh -c "id; exit"
+# Mong đợi: Discord nhận cảnh báo WARNING "Shell Spawned in Zomato Container"
+# và truy vấn {namespace="falco"} trên Grafana Loki thấy log tương ứng
+```
+
+**KB16.** Bắn tải vào `zomato-prod` từ máy có Docker:
+```bash
+bash scripts/load-test.sh http://<IP_K8S>:30080 90s 40
+# Terminal khác theo dõi HPA và số Pod:
+kubectl -n zomato-prod get hpa,pods -w
 ```

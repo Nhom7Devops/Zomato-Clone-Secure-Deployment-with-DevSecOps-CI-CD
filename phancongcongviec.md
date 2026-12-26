@@ -1,6 +1,6 @@
-# 📋 Phân công công việc – Zomato Clone DevSecOps CI/CD
+# Phân công công việc - Zomato Clone DevSecOps CI/CD
 
-> Repo: https://github.com/ssaw2705/Zomato-Clone-Secure-Deployment-with-DevSecOps-CI-CD
+> Repo: https://github.com/Nhom7Devops/Zomato-Clone-Secure-Deployment-with-DevSecOps-CI-CD
 > Nguyên tắc: mỗi thành viên phụ trách **một mảng công nghệ**, làm trên nhánh riêng, merge vào `master` qua **Pull Request** (ít nhất 1 người review).
 
 ## 1. Tổng quan
@@ -18,7 +18,7 @@ Giai đoạn 1 (Jenkins deploy trực tiếp trên 1 EC2) đã xong; chi tiết 
 
 ## 2. Nhiệm vụ giai đoạn 2
 
-### 👤 TV1 – Hạ tầng & Giám sát
+### TV1 - Hạ tầng & Giám sát
 - [ ] `terraform plan`, xác nhận máy cũ không bị thay, rồi `apply` máy Kubernetes
 - [ ] Dọn máy CI theo mục *Chuyển từ bản cũ* trong README
 - [ ] Cài webhook Discord cho Alertmanager, kiểm tra mọi target UP
@@ -26,14 +26,14 @@ Giai đoạn 1 (Jenkins deploy trực tiếp trên 1 EC2) đã xong; chi tiết 
 
 **Tệp:** `terraform/`, `monitoring/`, `k8s/platform/monitoring`, `k8s/platform/logging`
 
-### 👤 TV2 – CI
+### TV2 - CI
 - [ ] Tạo credential `github-token`, job Multibranch, tắt job cũ
 - [ ] Bật *Require status checks* cho `master`
 - [ ] Chạy KB1, KB3, KB7
 
 **Tệp:** `Jenkinsfile`, `scripts/release-gitops.sh`
 
-### 👤 TV3 – Bảo mật
+### TV3 - Bảo mật
 - [ ] Gán `Zomato-Gate` cho project `zomato` và `zomato-pr`
 - [ ] Chạy KB4, KB5, KB6, KB8, KB9
 - [ ] Cập nhật `security-report.md` theo build mới
@@ -41,7 +41,7 @@ Giai đoạn 1 (Jenkins deploy trực tiếp trên 1 EC2) đã xong; chi tiết 
 
 **Tệp:** `.trivyignore.yaml`, `sonar-project.properties`, `k8s/platform/kyverno`
 
-### 👤 TV4 – Container & GitOps
+### TV4 - Container & GitOps
 - [ ] Kiểm tra cây Application trên Argo CD, SYNC prod lần đầu
 - [ ] Chạy KB2, KB10
 - [ ] Bật HTTPS trên máy Kubernetes
@@ -52,9 +52,9 @@ Giai đoạn 1 (Jenkins deploy trực tiếp trên 1 EC2) đã xong; chi tiết 
 
 ## 3. Thứ tự và phụ thuộc
 
-1. TV2 tạo `github-token` → cả nhóm review và merge.
+1. TV2 tạo `github-token` -> cả nhóm review và merge.
 2. TV1 `apply` máy mới, đồng thời TV2 tạo job Multibranch.
-3. Build `master` đầu tiên tạo nhánh `gitops` → TV4 kiểm tra Argo CD.
+3. Build `master` đầu tiên tạo nhánh `gitops` -> TV4 kiểm tra Argo CD.
 4. Cả nhóm chạy kiểm thử, điền [docs/KIEM_THU.md](docs/KIEM_THU.md), hoàn thiện báo cáo và quay video.
 
 ---
@@ -74,7 +74,7 @@ Giai đoạn 1 (Jenkins deploy trực tiếp trên 1 EC2) đã xong; chi tiết 
    git push -u origin feature/<ten-viec>
    ```
 4. Mở **Pull Request** vào `master`, gán 1 người review.
-5. Merge xong → Jenkins tự phát hành, Argo CD cập nhật dev. Pipeline đỏ thì người merge chịu trách nhiệm sửa.
+5. Merge xong -> Jenkins tự phát hành, Argo CD cập nhật dev. Pipeline đỏ thì người merge chịu trách nhiệm sửa.
 
 **Quy ước**
 - Không commit mật khẩu, token, file `.pem`, `terraform.tfstate` lên repo.
@@ -94,4 +94,4 @@ Giai đoạn 1 (Jenkins deploy trực tiếp trên 1 EC2) đã xong; chi tiết 
 | Container & GitOps | TV4 |
 | Kết luận, hướng phát triển | Cả nhóm |
 
-Mỗi người chuẩn bị **2–3 slide** cho phần của mình và demo trực tiếp phần đó.
+Mỗi người chuẩn bị **2-3 slide** cho phần của mình và demo trực tiếp phần đó.

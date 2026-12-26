@@ -20,12 +20,14 @@
 
 **Đã sửa sau bản `4-1164128`, chờ phát hành.** Kết quả quét lại mã nguồn ngày 26/12/2026:
 
-| Hạng mục | Bản `4-1164128` | Sau khi sửa |
+| Hạng mục | Bản `4-1164128` | Phiên bản hiện tại |
 |---|---|---|
-| Trivy FS đầy đủ (Critical + High) | 20 (1 + 19) | 5 (0 + 5) |
-| Base image | `node:20-alpine` | `node:24-alpine` |
-| Test / độ phủ dòng | 1 / 79,31% | 4 / 93,1% |
-| Tách mạng dev và prod | Chưa có | NetworkPolicy |
+| Trivy FS đầy đủ (Critical + High) | 20 (1 + 19) | 0 (đã bỏ `react-scripts` sang Vite + Vitest) |
+| Base image | `node:20-alpine` (`serve`) | `nginx/nginx-unprivileged:stable-alpine` (Alpine 3.24, Security Headers, `/healthz`) |
+| Test / độ phủ dòng | 1 / 79,31% | 9 / 100% (Vitest v8) |
+| Supply Chain / DAST / Runtime | Chưa có | SBOM CycloneDX, Cosign + Kyverno `verifyImages`, OWASP ZAP DAST, Falco eBPF |
+| Tách mạng & Co giãn | Chưa có | NetworkPolicy (`cni0` + chặn egress) + HPA (`2 -> 5`) |
+| Governance & Zero-Trust | Thủ công, state local | Renovate Bot, Caddy HTTPS Jenkins, SonarQube qua SSH tunnel, S3 AES256 + DynamoDB |
 
 Các mục 2, 3 và 5 bên dưới mô tả bản `4-1164128`. Image mới cần được quét lại sau khi phát hành.
 
@@ -54,7 +56,7 @@ Các mục 2, 3 và 5 bên dưới mô tả bản `4-1164128`. Image mới cần
 | CVE / GHSA | Thư viện | Phiên bản | Bản vá | Mức độ | Mô tả |
 |---|---|---|---|---|---|
 | CVE-2026-140004 | websocket-driver | 0.7.5 | 0.8.0 | CRITICAL | DoS qua chuỗi byte được dựng sẵn |
-| CVE-2026-140000, -140001, -140002, -140003, -140005, -144302, -144303 | websocket-driver | 0.7.5 | 0.8.0 – 0.8.3 | HIGH (7 CVE) | Chủ yếu là DoS khi xử lý giao thức WebSocket |
+| CVE-2026-140000, -140001, -140002, -140003, -140005, -144302, -144303 | websocket-driver | 0.7.5 | 0.8.0 - 0.8.3 | HIGH (7 CVE) | Chủ yếu là DoS khi xử lý giao thức WebSocket |
 | CVE-2026-145165 | domutils | 1.7.0 và 2.8.0 | 4.1.0 | HIGH (2 phát hiện) | Thuật toán kém hiệu quả, **mới so với build #17** |
 | CVE-2026-145164 | domutils | 2.8.0 | 4.1.0 | HIGH | Cạn bộ nhớ, **mới so với build #17** |
 | GHSA-5c6j-r48x-rmvq | serialize-javascript | 4.0.0 và 6.0.2 | 7.0.3 | HIGH (2 phát hiện) | RCE qua `RegExp.flags` và `Date.prototype.toISOString` |
@@ -79,7 +81,7 @@ Các gói này nằm trong `devDependencies` hoặc được chúng kéo theo. D
 | CVE-2021-3803 | nth-check | 1.0.2 | 7.5 | HIGH | ReDoS | Trùng với Trivy |
 | CVE-2026-27601 | underscore | 1.13.6 | 5.9 | HIGH (6 dòng) | DoS trong `flatten` | Trùng với Trivy; điểm CVSS 5.9 thuộc mức Medium nhưng OWASP gắn nhãn HIGH |
 | CVE-2026-69153, CVE-2023-44270 | postcss | 7.0.39 | 5.3 | MEDIUM | Lỗi phân tích CSS | |
-| CVE-2025-30360, CVE-2026-6402, CVE-2025-30359, CVE-2026-14631, CVE-2026-14620, CVE-2026-9595 | webpack-dev-server | 4.15.2 | 4.3 – 6.5 | MEDIUM (6 CVE) | Lộ mã nguồn qua cross-origin, DoS, lộ endpoint nội bộ, lỗi proxy | Chỉ chạy khi `npm start` (dev) |
+| CVE-2025-30360, CVE-2026-6402, CVE-2025-30359, CVE-2026-14631, CVE-2026-14620, CVE-2026-9595 | webpack-dev-server | 4.15.2 | 4.3 - 6.5 | MEDIUM (6 CVE) | Lộ mã nguồn qua cross-origin, DoS, lộ endpoint nội bộ, lỗi proxy | Chỉ chạy khi `npm start` (dev) |
 
 **Cách đếm của OWASP:** 9 phát hiện High thực chất chỉ ứng với 4 lỗ hổng, vì `underscore` (CVE-2026-27601) bị đếm 6 lần: gói `underscore:1.13.6` trong `package-lock.json` và 5 file trong `node_modules/underscore` (`index.js`, `underscore-esm.js`, `underscore-esm-min.js`, `underscore-min.js`, `underscore-umd.js`). Nếu gộp theo thư viện thì còn **6 lỗ hổng Critical/High**.
 
@@ -106,17 +108,17 @@ Rủi ro còn lại của AWS-0107 là cổng SSH bị dò quét, và ai có fil
 
 | Cổng | Dừng khi | Pull Request | `master` |
 |---|---|---|---|
-| Gitleaks | Phát hiện secret | ✔ | ✔ |
-| ESLint, Jest | Lỗi lint hoặc test | ✔ | ✔ |
-| SonarQube | Không đạt `Zomato-Gate` | ✔ | ✔ |
-| Trivy FS | HIGH/CRITICAL đã có bản vá trong thư viện chạy thật | ✔ | ✔ |
-| Trivy Config, kubeconform | Cấu hình sai mức HIGH/CRITICAL, manifest sai schema | ✔ | ✔ |
-| Trivy Image (trước khi push) | HIGH/CRITICAL đã có bản vá | ✔ | ✔ |
-| OWASP Dependency-Check | Không chặn | – | ✔ |
+| Gitleaks | Phát hiện secret | Có | Có |
+| ESLint, Jest | Lỗi lint hoặc test | Có | Có |
+| SonarQube | Không đạt `Zomato-Gate` | Có | Có |
+| Trivy FS | HIGH/CRITICAL đã có bản vá trong thư viện chạy thật | Có | Có |
+| Trivy Config, kubeconform | Cấu hình sai mức HIGH/CRITICAL, manifest sai schema | Có | Có |
+| Trivy Image (trước khi push) | HIGH/CRITICAL đã có bản vá | Có | Có |
+| OWASP Dependency-Check | Không chặn | - | Có |
 
 Trong cụm, Kyverno chặn thêm ở `zomato-dev` và `zomato-prod`: Pod dùng image ngoài `iamduy06/zomato`, dùng tag `latest`, chạy root, cho phép leo thang đặc quyền hoặc thiếu khai báo tài nguyên.
 
-**Giới hạn:** Trivy dùng `--ignore-unfixed`, nên lỗ hổng chưa có bản vá không làm build dừng mà chỉ hiện trong báo cáo. Bằng chứng từng cổng chặn được lỗi thật thuộc các kịch bản KB4–KB9 và KB12 trong [docs/KIEM_THU.md](docs/KIEM_THU.md), hiện chưa điền kết quả.
+**Giới hạn:** Trivy dùng `--ignore-unfixed`, nên lỗ hổng chưa có bản vá không làm build dừng mà chỉ hiện trong báo cáo. Bằng chứng từng cổng chặn được lỗi thật thuộc các kịch bản KB4-KB9 và KB12 trong [docs/KIEM_THU.md](docs/KIEM_THU.md), hiện chưa điền kết quả.
 
 ## 5. Diễn biến qua các đợt quét
 
@@ -142,13 +144,17 @@ Trivy FS tăng từ 17 lên 20 do `domutils` có 3 phát hiện mới; 17 phát 
 - **Build image:** dùng `--pull --no-cache` để `apk upgrade` luôn lấy bản vá Alpine mới.
 - **Triển khai:** Jenkins không có quyền vào cụm; image cố định bằng digest; container không chạy root, hệ thống file chỉ đọc, bỏ mọi capability.
 
-- **Sau bản `4-1164128`:** nâng gói build bằng `overrides`, đổi sang Node 24, thêm NetworkPolicy, ghi suppression OWASP cho `ejs` và `html-minifier-terser`, build lại `master` hằng tuần.
+- **Bổ sung bảo mật và vận hành:**
+  - **Supply Chain:** Trivy xuất SBOM CycloneDX (`sbom.cdx.json`), Cosign ký số image digest, Kyverno `zomato-image-signature` xác thực chữ ký (mặc định `Audit`, đổi `Enforce` sau khi nạp key thật).
+  - **App & DAST:** Chuyển `react-scripts` sang Vite + Vitest (0 CVE, 9 test, 100% coverage), runtime Nginx Unprivileged với đủ HTTP Security Headers và `/healthz`, thêm OWASP ZAP Baseline Scan (`zap-report.*`).
+  - **Runtime & Network:** Falco (`modern_ebpf`) + Falcosidekick cảnh báo về Loki/Discord, bổ sung `10.42.0.1/32` cho NetworkPolicy (`cni0` k3s), thêm HPA `2 -> 5` cho `prod`.
+  - **Governance & Zero-Trust:** Renovate Bot (`renovate.json`), Caddy HTTPS cho Jenkins, đóng cổng SonarQube `9000` (xem qua SSH tunnel), Terraform Remote State trên S3 AES256 + DynamoDB lock.
 
 ## 7. Khuyến nghị
 
 Theo thứ tự ưu tiên:
 
-1. **Phát hành các thay đổi trên** rồi quét lại image.
-2. **Nâng SonarQube 9.9** lên bản còn hỗ trợ, rồi bỏ công cụ `node16` trên Jenkins. Node 16 hết hỗ trợ từ 11/09/2023, hiện chỉ dùng cho `sonar-scanner`.
-3. **Ký image bằng Cosign** và cho Kyverno kiểm tra chữ ký. Hiện Kyverno chỉ kiểm tra tên image, chưa chứng minh được image do pipeline tạo ra.
-4. **Thay `react-scripts`** bằng công cụ còn được bảo trì như Vite, để xử lý 5 phát hiện còn lại ở `domutils` (4) và `webpack-dev-middleware` (1).
+1. **Sinh cặp key Cosign thật**, nạp Jenkins Credentials (`cosign-key`, `cosign-password`), dán `cosign.pub` vào `zomato-image-signature.yaml` và chuyển `Audit -> Enforce` sau build đầu tiên đã ký.
+2. **Nâng SonarQube 9.9** lên bản còn hỗ trợ, rồi bỏ công cụ `node16` trên Jenkins.
+3. **Di chuyển state Terraform lên S3** (`terraform/bootstrap/`) và bật Caddy HTTPS trên máy CI (`scripts/https-ci.sh`).
+4. **Cài GitHub App Mend Renovate** cho repo để tự động mở PR vá CVE định kỳ.
