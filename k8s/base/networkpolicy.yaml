@@ -1,4 +1,4 @@
-# Tách mạng giữa dev và prod dù chạy chung cụm (k3s có sẵn bộ thực thi NetworkPolicy).
+# Tách mạng 3 tầng Web -> API -> DB giữa zomato-dev và zomato-prod.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -10,16 +10,100 @@ spec:
   policyTypes: [Ingress, Egress]
   ingress:
     - from:
-        # Người dùng bên ngoài vào qua NodePort. Trừ dải IP của Pod (mặc định của k3s),
-        # nên Pod ở namespace khác không gọi được vào app.
         - ipBlock:
             cidr: 0.0.0.0/0
             except: [10.42.0.0/16]
-        # Blackbox kiểm tra HTTP
+        # Gateway cni0 của k3s cho Caddy và curl localhost:30080 sau SNAT
+        - ipBlock:
+            cidr: 10.42.0.1/32
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: monitoring
       ports:
         - protocol: TCP
           port: http
-  egress: [] # web tĩnh, không cần gọi ra ngoài
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: zomato-api
+      ports:
+        - protocol: TCP
+          port: 4000
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: zomato-api
+spec:
+  podSelector:
+    matchLabels:
+      app: zomato-api
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: zomato
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - protocol: TCP
+          port: 4000
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: zomato-db
+      ports:
+        - protocol: TCP
+          port: 5432
+    # OTLP HTTP tới Grafana Tempo
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - protocol: TCP
+          port: 4318
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: zomato-db
+spec:
+  podSelector:
+    matchLabels:
+      app: zomato-db
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: zomato-api
+        - podSelector:
+            matchLabels:
+              app: zomato-db-backup
+      ports:
+        - protocol: TCP
+          port: 5432
+  egress: []

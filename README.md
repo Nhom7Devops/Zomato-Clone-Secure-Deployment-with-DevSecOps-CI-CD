@@ -1,30 +1,31 @@
-# 🍽 Zomato Clone – DevSecOps CI/CD với Jenkins và Argo CD (Đồ án nhóm)
+# Zomato Clone - DevSecOps CI/CD với Jenkins và Argo CD
 
-Triển khai ứng dụng React "Zomato Clone" bằng quy trình DevSecOps theo mô hình **GitOps**, trên **2 máy AWS EC2** tạo bằng Terraform.
+Triển khai ứng dụng Zomato Clone (React + Express API + PostgreSQL) theo mô hình GitOps trên 2 máy AWS EC2 tạo bằng Terraform.
 
 ```
-Pull Request ──► Jenkins: chỉ chạy các cổng kiểm tra, không phát hành
+Pull Request -> Jenkins: chỉ chạy các cổng kiểm tra, không phát hành
 
-Merge vào master ──webhook──► Jenkins (EC2 máy CI)
-   ├─► Gitleaks ─► lint, test ─► SonarQube + Quality Gate
-   ├─► Trivy: thư viện, cấu hình Terraform/K8s ─► OWASP Dependency-Check
-   ├─► Docker build ─► Trivy quét image ─► push Docker Hub
-   └─► ghi tag + digest vào nhánh "gitops"
-                                   │ Argo CD tự kéo về
-                                   ▼
+Merge vào master --webhook--> Jenkins (EC2 máy CI, Caddy HTTPS)
+   |-> Gitleaks -> lint, Vitest -> SonarQube + Quality Gate
+   |-> Trivy FS (gồm devDeps), Trivy Config + kubeconform -> OWASP Dependency-Check
+   |-> Build Vite + Nginx unprivileged và Node.js API -> Trivy Image -> SBOM CycloneDX -> OWASP ZAP DAST
+   |-> Push Docker Hub (digest) -> Cosign ký số digest
+   |-> Ghi tag + digest vào nhánh gitops
+                                   | Argo CD tự kéo về
+                                   v
                     k3s (EC2 máy Kubernetes)
-                      ├─► zomato-dev   tự đồng bộ
-                      ├─► zomato-prod  chờ người bấm SYNC
-                      ├─► Kyverno      chặn Pod vi phạm chính sách
-                      └─► Prometheus, Grafana, Loki, Alertmanager ─► Discord
+                      |-> zomato-dev   tự đồng bộ (NetworkPolicy 3 tầng)
+                      |-> zomato-prod  chờ bấm SYNC (PDB + HPA 2-5 Pod)
+                      |-> Kyverno      Pod Security + verifyImages (Cosign)
+                      |-> Falco eBPF   phát hiện xâm nhập -> Loki + Discord
+                      |-> Prometheus, Grafana, Loki, Tempo, Alertmanager -> Discord
 ```
 
-**Điểm chính của thiết kế**
-
-- Jenkins không có quyền vào cụm Kubernetes. Nó chỉ ghi vào Git, Argo CD trong cụm tự kéo về.
-- Image được quét **trước** khi đẩy lên Docker Hub. Dev và prod chạy cùng một image, cố định bằng digest.
-- Quay lại bản cũ bằng `git revert` trên nhánh `gitops`.
-- Các trang quản trị trong cụm không mở cổng ra Internet, chỉ xem qua SSH tunnel.
+Thiết kế chính:
+- Jenkins không giữ kubeconfig cụm Kubernetes; Jenkins chỉ ghi vào nhánh `gitops` để Argo CD tự kéo về.
+- Image được quét trước khi đẩy lên Docker Hub. Môi trường `dev` và `prod` chạy cùng image cố định bằng digest.
+- Rollback bằng `git revert` trên nhánh `gitops`.
+- Các trang quản trị trong cụm không mở cổng ra Internet, chỉ truy cập qua SSH tunnel.
 
 Nguồn app: [NotHarshhaa/Zomato-Clone](https://github.com/NotHarshhaa/Zomato-Clone) · Hướng dẫn gốc: [blog ProDevOpsGuy](https://blog.prodevopsguytech.com/zomato-clone-secure-deployment-with-devsecops-cicd)
 
@@ -32,20 +33,25 @@ Nguồn app: [NotHarshhaa/Zomato-Clone](https://github.com/NotHarshhaa/Zomato-Cl
 
 | Đường dẫn | Mô tả |
 |---|---|
-| `src/`, `public/` | Mã nguồn React và test |
-| `Dockerfile` | Multi-stage, chạy bằng user `node`, phục vụ bản build tĩnh ở cổng 3000 |
-| `Jenkinsfile` | Pipeline CI |
-| `.trivyignore.yaml` | Cảnh báo cấu hình được chấp nhận, kèm lý do |
-| `dependency-check-suppressions.xml` | Cảnh báo sai của OWASP, kèm lý do |
-| `scripts/` | Cài công cụ trên 2 máy, phát hành GitOps, kiểm tra manifest |
-| `terraform/` | Hạ tầng AWS ([hướng dẫn](terraform/README.md)) |
-| `k8s/` | Kustomize dev/prod, Application của Argo CD, Kyverno, giám sát ([hướng dẫn](k8s/README.md)) |
+| `src/`, `public/`, `index.html`, `vite.config.js` | Mã nguồn React (Vite + Vitest + ESLint 9, đặt đơn full-stack) |
+| `backend/` | Backend REST API (Node.js 24, Express 5, PostgreSQL, JWT, `/metrics`, OpenTelemetry, migration SQL) |
+| `docker-compose.yml` | Chạy nhanh trọn bộ Full-Stack (Web + API + PostgreSQL) ở máy local |
+| `jenkins/` | Jenkins Configuration as Code (`casc.yaml`, `plugins.txt`) và `scripts/jenkins-casc.sh` |
+| `.github/workflows/terraform-ci.yml` | CI cho Terraform (`fmt`, `validate`, `trivy config`, `plan` qua OIDC) |
+| `Dockerfile`, `nginx/default.conf` | Multi-stage `node:24-alpine` sang `nginx/nginx-unprivileged:stable-alpine`, proxy `/api/`, Security Headers, `/healthz`, cổng 3000 |
+| `Jenkinsfile` | Pipeline CI (Gitleaks, Vitest, SonarQube, Trivy FS/Config/Image, SBOM, ZAP DAST, Cosign, GitOps) |
+| `renovate.json` | Cấu hình Renovate Bot mở PR cập nhật dependency định kỳ |
+| `.trivyignore.yaml` | Ngoại lệ cấu hình được chấp nhận kèm lý do |
+| `dependency-check-suppressions.xml` | Ngoại lệ false positive của OWASP kèm lý do |
+| `scripts/` | Cài công cụ (`jenkins.sh`, `docker-sonar.sh`, `trivy.sh`, `cosign.sh`, `k3s.sh`, `argocd.sh`), HTTPS (`https.sh`, `https-ci.sh`), `jenkins-casc.sh`, `platform-secrets.sh`, `release-gitops.sh`, `validate-manifests.sh`, `load-test.sh`, `restore-db.sh` |
+| `terraform/` | Hạ tầng AWS 2 EC2, IAM đọc SSM Parameter Store và `bootstrap/` remote state S3 AES256 + DynamoDB ([hướng dẫn](terraform/README.md)) |
+| `k8s/` | Kustomize dev/prod (NetworkPolicy 3 tầng, PDB, HPA, backup CronJob), Argo CD, Kyverno, Falco eBPF, ESO, Tempo, giám sát ([hướng dẫn](k8s/README.md)) |
 | `monitoring/` | Node Exporter cho máy CI, hướng dẫn giám sát ([hướng dẫn](monitoring/README.md)) |
 | `docs/KIEM_THU.md` | Kịch bản kiểm thử |
 | `docs/BAO_CAO.md` | Bản nháp báo cáo |
 | `security-report.md` | Kết quả quét bảo mật |
 
-**Hai nhánh quan trọng:** `master` chứa mã nguồn và manifest gốc, sửa qua Pull Request. `gitops` do Jenkins ghi, Argo CD đọc; chỉ sửa tay khi rollback.
+Hai nhánh chính: `master` chứa mã nguồn và manifest gốc (sửa qua Pull Request); `gitops` do Jenkins ghi để Argo CD đọc, chỉ sửa tay khi rollback.
 
 ## Chạy app ở máy local
 
@@ -53,7 +59,7 @@ Nguồn app: [NotHarshhaa/Zomato-Clone](https://github.com/NotHarshhaa/Zomato-Cl
 npm install
 npm start            # http://localhost:3000
 # hoặc bằng Docker
-docker build -t zomato . && docker run -d -p 3000:3000 zomato
+docker compose up --build   # chạy trọn bộ Web (:3000) + API (:4000) + PostgreSQL
 ```
 
 ## Triển khai từ đầu
@@ -75,17 +81,19 @@ Máy CI tự cài Jenkins, SonarQube, Docker, Trivy. Máy Kubernetes tự cài k
 
 Plugin: Eclipse Temurin Installer, SonarQube Scanner, NodeJS, OWASP Dependency-Check, Docker, Docker Commons, Docker Pipeline, Docker API, docker-build-step, GitHub Branch Source, **Prometheus metrics**.
 
-*Manage Jenkins → Tools* (tên phải đúng):
+*Manage Jenkins > Tools* (đặt đúng tên sau):
 
 | Loại | Tên | Cấu hình |
 |---|---|---|
-| JDK | `jdk17` | Install from adoptium.net – jdk-17 |
+| JDK | `jdk17` | Install from adoptium.net (jdk-17) |
 | NodeJS | `node16` | NodeJS 16.x (chỉ cho sonar-scanner; lint và test chạy trong container `node:24-alpine`) |
 | SonarQube Scanner | `sonar-scanner` | latest |
 | Dependency-Check | `DP-Check` | Install from github.com |
 | Docker | `docker` | latest |
 
-*Manage Jenkins → Nodes → Built-In Node*: đặt **Number of executors = 1** để hai build không tranh RAM.
+Trong *Manage Jenkins > Nodes > Built-In Node*, đặt Number of executors bằng `1` để hai build không tranh RAM.
+
+Có thể nạp sẵn plugin, tools và Multibranch job bằng JCasC qua `sudo bash /opt/zomato-devsecops/scripts/jenkins-casc.sh` (credentials vẫn nhập tay).
 
 ### 3. Credentials (ID phải đúng)
 
@@ -95,20 +103,22 @@ Plugin: Eclipse Temurin Installer, SonarQube Scanner, NodeJS, OWASP Dependency-C
 | `docker` | Username with password | Tài khoản Docker Hub |
 | `nvd-api-key` | Secret text | NVD API key ([đăng ký](https://nvd.nist.gov/developers/request-an-api-key)) |
 | `discord-webhook` | Secret text | URL webhook Discord |
+| `cosign-key` | Secret file | File private key `cosign.key` (sinh bằng `cosign generate-key-pair`, không commit lên Git) |
+| `cosign-password` | Secret text | Mật khẩu mở `cosign.key` |
 | `github-token` | Username with password | Tên GitHub + fine-grained token, **chỉ** repo này, quyền *Contents: Read and write*, *Pull requests: Read*, *Commit statuses: Read and write* |
 
-SonarQube: `http://<IP_CI>:9000` (`admin/admin`, đổi mật khẩu) → tạo token. *Manage Jenkins → System → SonarQube servers*: Name `sonar-server`, URL `http://<IP_CI>:9000`, token `Sonar-token`. Trong SonarQube tạo webhook `http://<IP_CI>:8080/sonarqube-webhook/`. Gán Quality Gate `Zomato-Gate` cho cả project `zomato` và `zomato-pr`.
+SonarQube: mở SSH tunnel (`terraform output -raw ci_admin_tunnel_command`), vào `http://localhost:9000` (`admin/admin`, đổi mật khẩu) rồi tạo token. Trong *Manage Jenkins > System > SonarQube servers*, khai báo Name `sonar-server`, URL `http://localhost:9000`, token `Sonar-token`. Trong SonarQube tạo webhook `http://localhost:8080/sonarqube-webhook/` và gán Quality Gate `Zomato-Gate` cho cả `zomato` lẫn `zomato-pr`.
 
 ### 4. Tạo job Multibranch
 
-1. *New Item* → `zomato-pipeline` → **Multibranch Pipeline**.
-2. *Branch Sources → GitHub*: credential `github-token`, URL repo.
-3. *Behaviors*: chỉ giữ *Discover branches* (Exclude branches that are also filed as PRs) và *Discover pull requests from origin*. Bỏ *pull requests from forks*, vì PR từ fork có thể sửa Jenkinsfile để lấy secret.
-4. GitHub *Settings → Webhooks*: `http://<IP_CI>:8080/github-webhook/`, chọn sự kiện *Pushes* và *Pull requests*.
-5. Tắt job Pipeline cũ `zomato` để không phát hành hai lần.
-6. Sau lần chạy PR đầu tiên: GitHub *Settings → Rules* của `master` → *Require status checks* → chọn check `continuous-integration/jenkins/pr-merge`. Từ đây PR không đạt thì không merge được. **Không** đặt rule cho nhánh `gitops`, vì Jenkins cần push vào đó.
+1. *New Item* > `zomato-pipeline` > Multibranch Pipeline.
+2. *Branch Sources > GitHub*: credential `github-token`, URL repo.
+3. *Behaviors*: giữ *Discover branches* (Exclude branches that are also filed as PRs) và *Discover pull requests from origin*. Bỏ *pull requests from forks* để tránh PR từ fork sửa Jenkinsfile lấy secret.
+4. GitHub *Settings > Webhooks*: `https://ci.<domain>/github-webhook/` (hoặc `http://<IP_CI>:8080/github-webhook/` nếu chưa bật Caddy), chọn sự kiện *Pushes* và *Pull requests*.
+5. Tắt job Pipeline cũ `zomato` để tránh phát hành hai lần.
+6. Sau lần chạy PR đầu tiên: GitHub *Settings > Rules* của `master` > *Require status checks* > chọn `continuous-integration/jenkins/pr-merge`. Không đặt rule cho nhánh `gitops` vì Jenkins cần push vào đó.
 
-Build `master` đầu tiên sẽ tạo nhánh `gitops`. Lần đầu OWASP tải dữ liệu NVD mất 10–30 phút. Sau đó, sáng thứ Hai hằng tuần `master` được build lại để lấy bản vá mới; dev tự cập nhật, prod vẫn chờ SYNC.
+Build `master` đầu tiên sẽ tạo nhánh `gitops`. Lần đầu OWASP tải dữ liệu NVD mất 10-30 phút. Sáng thứ Hai hằng tuần `master` được build lại để kiểm tra CVE mới; `dev` tự cập nhật, `prod` chờ bấm SYNC.
 
 ### 5. Kiểm tra cụm và phát hành
 
@@ -119,18 +129,23 @@ terraform output -raw admin_tunnel_command      # chạy lệnh in ra, giữ c�
 | Dịch vụ | Địa chỉ |
 |---|---|
 | App prod / dev | `http://<IP_K8S>:30080` / `http://<IP_K8S>:30081` |
-| Jenkins / SonarQube | `http://<IP_CI>:8080` / `http://<IP_CI>:9000` |
-| Argo CD | `https://localhost:30443` (qua tunnel) |
-| Grafana | `http://localhost:30301` (qua tunnel) |
-| Prometheus / Alertmanager | `http://localhost:30909` / `http://localhost:30903` (qua tunnel) |
+| Jenkins (HTTPS) | `https://ci.<ip-ci-gạch-ngang>.sslip.io` (sau khi chạy `scripts/https-ci.sh`) |
+| SonarQube | `http://localhost:9000` (qua `ci_admin_tunnel_command`) |
+| Argo CD | `https://localhost:30443` (qua `admin_tunnel_command`) |
+| Grafana | `http://localhost:30301` (qua `admin_tunnel_command`) |
+| Prometheus / Alertmanager | `http://localhost:30909` / `http://localhost:30903` (qua `admin_tunnel_command`) |
 
 Cách lấy mật khẩu, đưa bản mới lên prod và rollback: [k8s/README.md](k8s/README.md).
 
-### 6. HTTPS (tùy chọn)
+### 6. HTTPS cho 2 máy
 
-Trên máy Kubernetes: `sudo bash /opt/zomato-devsecops/scripts/https.sh`. Caddy tự xin chứng chỉ cho `https://zomato.<ip-gạch-ngang>.sslip.io` (prod) và `https://dev.<ip-gạch-ngang>.sslip.io` (dev). Có tên miền riêng thì thêm tên miền làm tham số và trỏ bản ghi DNS `A` cho `@`, `*` về IP máy Kubernetes.
+- Trên máy Kubernetes, chạy `sudo bash /opt/zomato-devsecops/scripts/https.sh` để Caddy xin chứng chỉ cho `https://zomato.<ip-gạch-ngang>.sslip.io` (`prod`) và `https://dev.<ip-gạch-ngang>.sslip.io` (`dev`).
+- Trên máy CI, chạy `sudo bash /opt/zomato-devsecops/scripts/https-ci.sh` để Caddy bọc HTTPS cho Jenkins tại `https://ci.<ip-ci-gạch-ngang>.sslip.io`, rồi đổi webhook GitHub sang `https://ci.<domain>/github-webhook/`. SonarQube (9000) chỉ xem qua SSH tunnel.
+- Có tên miền riêng thì thêm tên miền làm tham số và trỏ bản ghi DNS `A` cho `@`, `*` về IP máy tương ứng.
 
-> ⚠️ Nhớ **Stop cả 2 EC2** cuối ngày và `terraform destroy` khi kết thúc đồ án.
+Cài GitHub App Mend Renovate cho repo để `renovate.json` tự mở PR cập nhật gói định kỳ.
+
+> Nhớ Stop cả 2 EC2 cuối ngày và chạy `terraform destroy` khi kết thúc đồ án.
 
 ## Chuyển từ bản cũ (1 EC2)
 
@@ -150,10 +165,10 @@ Trên máy Kubernetes: `sudo bash /opt/zomato-devsecops/scripts/https.sh`. Caddy
 ## Quy trình làm việc nhóm
 
 1. `git checkout master && git pull`, rồi `git checkout -b feature/<ten-viec>`
-2. Commit nhỏ, rõ ràng → `git push -u origin feature/<ten-viec>`
-3. Mở **Pull Request** vào `master`. Cần đạt đủ các cổng kiểm tra của Jenkins và ít nhất 1 người review.
-4. Merge → Jenkins phát hành → dev tự cập nhật.
-5. Kiểm tra dev → mở Argo CD, xem APP DIFF của `zomato-prod` → SYNC.
+2. Commit nhỏ, rõ ràng rồi `git push -u origin feature/<ten-viec>`
+3. Mở Pull Request vào `master`. Cần đạt đủ các cổng kiểm tra của Jenkins và ít nhất 1 người review.
+4. Merge để Jenkins phát hành và `dev` tự cập nhật.
+5. Kiểm tra `dev`, mở Argo CD xem APP DIFF của `zomato-prod` rồi bấm SYNC.
 
 Không commit mật khẩu, token, file `.pem`, `terraform.tfstate`. Phân công: [phancongcongviec.md](phancongcongviec.md).
 

@@ -1,0 +1,6 @@
+# Copy thành backend.hcl rồi điền tên bucket/table từ terraform/bootstrap/ (không commit backend.hcl)
+bucket         = "zomato-devsecops-tfstate-CHANGE-ME"
+key            = "zomato-devsecops/terraform.tfstate"
+region         = "ap-southeast-1"
+dynamodb_table = "zomato-devsecops-tflock"
+encrypt        = true

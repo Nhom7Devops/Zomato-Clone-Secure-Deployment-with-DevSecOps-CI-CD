@@ -36,12 +36,13 @@ variable "allowed_cidr" {
 }
 
 variable "app_ports" {
-  # Node Exporter (9100) không có xác thực -> chỉ mở cho máy Kubernetes (main.tf)
+  # Jenkins đi qua Caddy HTTPS (80/443). SonarQube (9000) xem qua SSH tunnel.
+  # Node Exporter (9100) và Jenkins metrics (8080) chỉ mở nội bộ cho máy K8s.
   description = "Các cổng TCP của máy CI mở ra ngoài (ngoài cổng 22)"
   type        = map(number)
   default = {
-    jenkins   = 8080
-    sonarqube = 9000
+    http  = 80  # Caddy: Let's Encrypt xác thực + chuyển hướng sang HTTPS
+    https = 443 # Caddy: HTTPS cho Jenkins
   }
 }
 
@@ -52,8 +53,7 @@ variable "k8s_instance_type" {
 }
 
 variable "k8s_app_ports" {
-  # Argo CD (30443), Grafana (30301), Prometheus (30909), Alertmanager (30903)
-  # cố ý không có ở đây: xem qua SSH tunnel (terraform output admin_tunnel_command)
+  # Argo CD (30443), Grafana (30301), Prometheus (30909), Alertmanager (30903) xem qua SSH tunnel
   description = "Các cổng TCP của máy Kubernetes mở ra ngoài (ngoài cổng 22)"
   type        = map(number)
   default = {
@@ -73,7 +73,7 @@ variable "public_key_path" {
 variable "repo_url" {
   description = "Repo GitHub của nhóm (user_data sẽ clone về để chạy scripts/)"
   type        = string
-  default     = "https://github.com/ssaw2705/Zomato-Clone-Secure-Deployment-with-DevSecOps-CI-CD.git"
+  default     = "https://github.com/Nhom7Devops/Zomato-Clone-Secure-Deployment-with-DevSecOps-CI-CD.git"
 }
 
 variable "repo_branch" {

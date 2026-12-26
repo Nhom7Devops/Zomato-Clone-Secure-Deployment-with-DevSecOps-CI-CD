@@ -35,7 +35,10 @@ run_step() {
 run_step "$REPO_DIR/scripts/jenkins.sh"
 run_step "$REPO_DIR/scripts/docker-sonar.sh"
 run_step "$REPO_DIR/scripts/trivy.sh"
+run_step "$REPO_DIR/scripts/cosign.sh"
 run_step "$REPO_DIR/monitoring/install-monitoring.sh"
+# Chạy scripts/jenkins-casc.sh sau khi đã chuẩn bị credentials nếu muốn nạp JCasC tự động
+# bash "$REPO_DIR/scripts/jenkins-casc.sh"
 
 touch /var/log/user-data.done
 echo "===== user_data hoàn tất: $(date) ====="

@@ -1,17 +1,15 @@
 #!/bin/bash
-# Ghi phiên bản mới vào nhánh "gitops" để Argo CD triển khai.
-#   - Chép thư mục k8s/ của commit đang phát hành sang nhánh gitops.
-#   - Ghi cùng 1 tag + digest vào cả overlay dev và prod trong 1 commit,
-#     nên prod chạy đúng image đã chạy ở dev.
-# Biến cần có: IMAGE_TAG, IMAGE_DIGEST, SOURCE_COMMIT. Đăng nhập Git do Jenkins cấp.
+# Ghi bản phát hành mới (web + API) vào nhánh gitops để Argo CD kéo về.
+# Biến môi trường: IMAGE_TAG, IMAGE_DIGEST, API_IMAGE_DIGEST, SOURCE_COMMIT.
 set -euo pipefail
 
-: "${IMAGE_TAG:?}" "${IMAGE_DIGEST:?}" "${SOURCE_COMMIT:?}"
+: "${IMAGE_TAG:?}" "${IMAGE_DIGEST:?}" "${API_IMAGE_DIGEST:?}" "${SOURCE_COMMIT:?}"
 SOURCE_BRANCH="${SOURCE_BRANCH:-master}"
 GITOPS_BRANCH="${GITOPS_BRANCH:-gitops}"
 
 [[ "$IMAGE_TAG" =~ ^[0-9]+-[0-9a-f]{7}$ ]] || { echo "Tag không hợp lệ: $IMAGE_TAG"; exit 1; }
-[[ "$IMAGE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "Digest không hợp lệ: $IMAGE_DIGEST"; exit 1; }
+[[ "$IMAGE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "Digest web không hợp lệ: $IMAGE_DIGEST"; exit 1; }
+[[ "$API_IMAGE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "Digest API không hợp lệ: $API_IMAGE_DIGEST"; exit 1; }
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 REPO_URL="${REPO_URL:-$(git remote get-url origin)}"
@@ -38,14 +36,23 @@ fi
 rm -rf "$work/k8s"
 cp -R k8s "$work/k8s"
 
+update_image() {
+  local file="$1" image_name="$2" tag="$3" digest="$4"
+  awk -v img="$image_name" -v tag="$tag" -v dig="$digest" '
+    $0 ~ "- name: " img "$" { in_block=1; print; next }
+    in_block && /^ +newTag: / { sub(/: .*/, ": \"" tag "\""); print; next }
+    in_block && /^ +digest: / { sub(/: .*/, ": \"" dig "\""); in_block=0; print; next }
+    { print }
+  ' "$file" > "${file}.tmp"
+  mv "${file}.tmp" "$file"
+  grep -qF "digest: \"$digest\"" "$file" \
+    || { echo "Không ghi được digest của $image_name vào $file"; exit 1; }
+}
+
 for env in dev prod; do
   file="$work/k8s/overlays/$env/kustomization.yaml"
-  sed -i -E \
-    -e "s|^( +newTag: ).*|\1\"$IMAGE_TAG\"|" \
-    -e "s|^( +digest: ).*|\1\"$IMAGE_DIGEST\"|" "$file"
-  # sed không báo lỗi khi không khớp dòng nào nên phải kiểm tra lại
-  grep -qF "newTag: \"$IMAGE_TAG\"" "$file" && grep -qF "digest: \"$IMAGE_DIGEST\"" "$file" \
-    || { echo "Không ghi được tag vào overlay $env"; exit 1; }
+  update_image "$file" "iamduy06/zomato" "$IMAGE_TAG" "$IMAGE_DIGEST"
+  update_image "$file" "iamduy06/zomato-api" "$IMAGE_TAG" "$API_IMAGE_DIGEST"
 done
 
 cd "$work"
@@ -58,4 +65,4 @@ if git diff --cached --quiet; then
 fi
 git commit --quiet -m "release: $IMAGE_TAG" -m "Source: $SOURCE_COMMIT"
 git push origin "HEAD:refs/heads/$GITOPS_BRANCH"
-echo "Đã ghi $IMAGE_TAG vào nhánh $GITOPS_BRANCH."
+echo "Đã ghi $IMAGE_TAG (web + api) vào nhánh $GITOPS_BRANCH."

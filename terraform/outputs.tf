@@ -1,6 +1,7 @@
 locals {
-  ssh    = local.generate_key ? "ssh -i ${var.project_name}-key.pem" : "ssh"
-  domain = var.domain != "" ? var.domain : "${replace(aws_eip.k8s.public_ip, ".", "-")}.sslip.io"
+  ssh       = local.generate_key ? "ssh -i ${var.project_name}-key.pem" : "ssh"
+  domain    = var.domain != "" ? var.domain : "${replace(aws_eip.k8s.public_ip, ".", "-")}.sslip.io"
+  ci_domain = var.domain != "" ? var.domain : "${replace(aws_eip.this.public_ip, ".", "-")}.sslip.io"
 }
 
 output "instance_ids" {
@@ -37,7 +38,7 @@ output "admin_tunnel_command" {
 }
 
 output "admin_urls" {
-  description = "Địa chỉ trang quản trị khi đang mở SSH tunnel"
+  description = "Địa chỉ trang quản trị cụm Kubernetes khi đang mở SSH tunnel"
   value = {
     argocd       = "https://localhost:30443"
     grafana      = "http://localhost:30301"
@@ -46,13 +47,30 @@ output "admin_urls" {
   }
 }
 
+output "ci_admin_tunnel_command" {
+  description = "SonarQube (9000) và Jenkins nội bộ (8080) trên máy CI qua SSH tunnel"
+  value       = "${local.ssh} -N -L 9000:localhost:9000 -L 8080:localhost:8080 ubuntu@${aws_eip.this.public_ip}"
+}
+
+output "ci_admin_urls" {
+  description = "Địa chỉ quản trị máy CI khi đang mở SSH tunnel"
+  value = {
+    sonarqube     = "http://localhost:9000"
+    jenkins_local = "http://localhost:8080"
+  }
+}
+
+output "ci_https_url" {
+  description = "Địa chỉ HTTPS của Jenkins qua Caddy (chạy scripts/https-ci.sh trên máy CI để bật)"
+  value       = "https://ci.${local.ci_domain}"
+}
+
 output "urls" {
   description = "Địa chỉ các dịch vụ mở ra ngoài"
   value = {
-    jenkins   = "http://${aws_eip.this.public_ip}:8080"
-    sonarqube = "http://${aws_eip.this.public_ip}:9000"
-    app_prod  = "http://${aws_eip.k8s.public_ip}:30080"
-    app_dev   = "http://${aws_eip.k8s.public_ip}:30081"
+    jenkins  = "https://ci.${local.ci_domain}"
+    app_prod = "http://${aws_eip.k8s.public_ip}:30080"
+    app_dev  = "http://${aws_eip.k8s.public_ip}:30081"
   }
 }
 
@@ -62,4 +80,9 @@ output "https_urls" {
     app_prod = "https://zomato.${local.domain}"
     app_dev  = "https://dev.${local.domain}"
   }
+}
+
+output "ssm_parameter_paths" {
+  description = "Đường dẫn SSM Parameter Store (Standard Tier - miễn phí) để nạp SecureString JSON cho ESO"
+  value       = local.ssm_parameter_paths
 }

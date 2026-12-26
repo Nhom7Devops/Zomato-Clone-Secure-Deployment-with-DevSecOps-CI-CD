@@ -1,4 +1,4 @@
-# Các cảnh báo cấu hình được nhóm chấp nhận, kèm lý do. Thêm mục mới phải qua Pull Request.
+# Ngoại lệ cấu hình được chấp nhận kèm lý do. Thêm mục mới cần qua Pull Request.
 misconfigurations:
   - id: AWS-0104
     paths: ["terraform/main.tf", "terraform/k8s.tf"]
@@ -7,5 +7,10 @@ misconfigurations:
   - id: AWS-0107
     paths: ["terraform/main.tf", "terraform/k8s.tf"]
     statement: >-
-      Thành viên nhóm không có IP cố định nên cổng SSH mở cho mọi IP. Đăng nhập chỉ bằng
-      SSH key. Giới hạn được bằng biến ssh_cidr.
+      Nhóm chưa có IP cố định nên cổng SSH mở cho mọi IP; chỉ cho phép đăng nhập bằng
+      SSH key. Có thể giới hạn qua biến ssh_cidr.
+  - id: AWS-0132
+    paths: ["terraform/bootstrap/main.tf"]
+    statement: >-
+      Dùng SSE-S3 (AES256) miễn phí thay KMS CMK (~1 USD/tháng) để tiết kiệm chi phí đồ án;
+      bucket vẫn mã hóa dữ liệu, bật versioning, chặn public và bắt buộc TLS.

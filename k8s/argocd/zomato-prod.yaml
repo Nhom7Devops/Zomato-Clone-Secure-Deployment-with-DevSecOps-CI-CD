@@ -14,8 +14,19 @@ spec:
   destination:
     server: https://kubernetes.default.svc
     namespace: zomato-prod
-  # KHÔNG có "automated": phải mở APP DIFF, đối chiếu tag rồi bấm SYNC.
-  # Đặt ở wave cuối vì Application chưa SYNC lần đầu có trạng thái Missing.
+  # Không bật automated: xem APP DIFF rồi bấm SYNC thủ công.
+  # Wave cuối vì Application chưa SYNC lần đầu có trạng thái Missing.
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      name: zomato
+      jsonPointers:
+        - /spec/replicas
+    - group: apps
+      kind: Deployment
+      name: zomato-api
+      jsonPointers:
+        - /spec/replicas
   syncPolicy:
     syncOptions:
       - CreateNamespace=true
