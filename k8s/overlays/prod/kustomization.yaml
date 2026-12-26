@@ -5,15 +5,24 @@ namespace: zomato-prod
 resources:
   - ../../base
   - pdb.yaml
+  - hpa.yaml
+  - api-pdb.yaml
+  - api-hpa.yaml
+  - backup-cronjob.yaml
 replicas:
   - name: zomato
+    count: 2
+  - name: zomato-api
     count: 2
 # Giá trị dưới đây chỉ là chỗ giữ. Khi phát hành, Jenkins (scripts/release-gitops.sh)
 # ghi tag và digest thật vào nhánh "gitops"; Argo CD đọc nhánh đó, không đọc master.
 images:
   - name: iamduy06/zomato
-    newTag: "5-fc9537e"
-    digest: "sha256:5e873d22f9af7cf66cd7279187d7024e285e53ff8d66b0aaf4f1bb911c2db911"
+    newTag: "8-7f80e1a"
+    digest: "sha256:ce90d7589a591ca4d9161c0a3366837aed0c0ae92783ae229c1a21ac0334fdc6"
+  - name: iamduy06/zomato-api
+    newTag: "8-7f80e1a"
+    digest: "sha256:9efd9626793fe0a314e5d476d6a4ec8e230d561afc0bf633fbd7e98264754c2b"
 patches:
   - target:
       kind: Service
