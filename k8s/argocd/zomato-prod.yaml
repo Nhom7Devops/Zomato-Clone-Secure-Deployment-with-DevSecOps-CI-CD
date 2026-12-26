@@ -22,6 +22,11 @@ spec:
       name: zomato
       jsonPointers:
         - /spec/replicas
+    - group: apps
+      kind: Deployment
+      name: zomato-api
+      jsonPointers:
+        - /spec/replicas
   syncPolicy:
     syncOptions:
       - CreateNamespace=true

@@ -3,4 +3,7 @@ kind: Kustomization
 resources:
   - deployment.yaml
   - service.yaml
+  - api-deployment.yaml
+  - api-service.yaml
+  - postgres.yaml
   - networkpolicy.yaml
