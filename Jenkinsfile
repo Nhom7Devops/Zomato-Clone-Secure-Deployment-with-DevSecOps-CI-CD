@@ -5,7 +5,7 @@
 // Nhánh master: kiểm tra và phát hành.
 
 boolean isRelease() {
-    // Job Pipeline thường không có BRANCH_NAME; job Multibranch thì có
+    // Job Pipeline thường không có BRANCH_NAME, Multibranch có
     return env.CHANGE_ID == null && (env.BRANCH_NAME == null || env.BRANCH_NAME == 'master')
 }
 
@@ -14,7 +14,7 @@ pipeline {
 
     triggers {
         githubPush()
-        // Mỗi thứ Hai build lại master để lấy bản vá mới và phát hiện CVE mới dù code không đổi
+        // Build lại sáng thứ Hai để phát hiện CVE mới dù code không đổi
         cron(env.BRANCH_NAME == 'master' ? 'H 2 * * 1' : '')
     }
 
@@ -43,8 +43,7 @@ pipeline {
                 checkout scm
                 script {
                     env.SOURCE_COMMIT = sh(script: 'git rev-parse HEAD', returnStdout: true).trim()
-                    // Số build + commit: không trùng, truy ngược được về mã nguồn
-                    env.IMAGE_TAG = "${env.BUILD_NUMBER}-${env.SOURCE_COMMIT.take(7)}"
+                                        env.IMAGE_TAG = "${env.BUILD_NUMBER}-${env.SOURCE_COMMIT.take(7)}"
                 }
             }
         }
@@ -70,8 +69,7 @@ pipeline {
 
         stage('SonarQube Analysis') {
             steps {
-                // Bản Community không phân tích theo nhánh: PR dùng project riêng
-                // để không ghi đè kết quả của master.
+                // Bản Community không phân tích theo nhánh nên PR dùng project riêng
                 withEnv(["SONAR_ARGS=${isRelease() ? '' : '-Dsonar.projectKey=zomato-pr -Dsonar.projectName=Zomato-PR'}"]) {
                     withSonarQubeEnv('sonar-server') {
                         sh '"$SCANNER_HOME/bin/sonar-scanner" $SONAR_ARGS'
@@ -116,7 +114,7 @@ pipeline {
         }
 
         stage('Docker Build') {
-            // --no-cache: nếu dùng lại cache, "apk upgrade" trong Dockerfile không chạy
+            // --no-cache để apk upgrade trong Dockerfile luôn chạy
             // và image giữ nguyên các gói cũ đã có lỗ hổng
             steps { sh 'docker build --pull --no-cache -t "$IMAGE:$IMAGE_TAG" .' }
         }
@@ -130,17 +128,37 @@ pipeline {
             }
         }
 
+        stage('Generate SBOM') {
+            steps {
+                sh 'trivy image --format cyclonedx --output sbom.cdx.json "$IMAGE:$IMAGE_TAG"'
+            }
+        }
+
         stage('Push Image') {
             when { expression { isRelease() } }
             steps {
                 script {
-                    // Đẩy đúng image vừa quét, không build lại
-                    withDockerRegistry(credentialsId: 'docker', toolName: 'docker') {
+                                        withDockerRegistry(credentialsId: 'docker', toolName: 'docker') {
                         sh 'docker push "$IMAGE:$IMAGE_TAG"'
                     }
                     env.IMAGE_DIGEST = sh(
                         script: '''docker inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$IMAGE:$IMAGE_TAG" | grep "^$IMAGE@" | head -n1 | cut -d@ -f2''',
                         returnStdout: true).trim()
+                }
+            }
+        }
+
+        stage('Sign Image (Cosign)') {
+            when { expression { isRelease() } }
+            steps {
+                withDockerRegistry(credentialsId: 'docker', toolName: 'docker') {
+                    withCredentials([
+                        file(credentialsId: 'cosign-key', variable: 'COSIGN_KEY_FILE'),
+                        string(credentialsId: 'cosign-password', variable: 'COSIGN_PASSWORD')
+                    ]) {
+                        sh 'cosign sign --yes --key "$COSIGN_KEY_FILE" "$IMAGE@$IMAGE_DIGEST"'
+                        sh 'cosign public-key --key "$COSIGN_KEY_FILE" > cosign-check.pub && cosign verify --key cosign-check.pub "$IMAGE@$IMAGE_DIGEST" && rm -f cosign-check.pub'
+                    }
                 }
             }
         }
@@ -157,7 +175,7 @@ pipeline {
 
     post {
         always {
-            archiveArtifacts artifacts: 'trivy*.txt, trivy*.json, dependency-check-report.*', allowEmptyArchive: true
+            archiveArtifacts artifacts: 'trivy*.txt, trivy*.json, sbom*.json, dependency-check-report.*', allowEmptyArchive: true
             sh 'docker rmi "$IMAGE:$IMAGE_TAG" || true; docker image prune -f || true'
         }
         success {
@@ -173,7 +191,7 @@ pipeline {
     }
 }
 
-// Chạy lệnh npm trong container Node, bằng user của Jenkins để cleanWs() xóa được file
+// Chạy npm bằng UID của Jenkins để cleanWs() xóa được file
 void nodeRun(String command) {
     withEnv(["NODE_COMMAND=${command}"]) {
         sh '''docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -e CI=true \

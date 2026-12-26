@@ -1,7 +1,12 @@
 node_modules
 build
+dist
 .git
 *.txt
+*.key
+cosign.key
+sbom*.json
+zap-report.*
 dependency-check-report.*
 k8s
 terraform
