@@ -3,3 +3,11 @@ build
 .git
 *.txt
 dependency-check-report.*
+k8s
+terraform
+monitoring
+scripts
+docs
+coverage
+*.md
+Jenkinsfile

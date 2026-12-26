@@ -1,3 +1,14 @@
+// CI: kiểm tra -> build -> quét -> đẩy image -> ghi tag vào nhánh "gitops".
+// Jenkins KHÔNG có quyền vào cụm Kubernetes. Việc triển khai do Argo CD thực hiện.
+//
+// Pull Request: chỉ chạy các cổng kiểm tra, không phát hành.
+// Nhánh master: kiểm tra và phát hành.
+
+boolean isRelease() {
+    // Job Pipeline thường không có BRANCH_NAME; job Multibranch thì có
+    return env.CHANGE_ID == null && (env.BRANCH_NAME == null || env.BRANCH_NAME == 'master')
+}
+
 pipeline {
     agent any
 
@@ -6,6 +17,7 @@ pipeline {
     options {
         timestamps()
         disableConcurrentBuilds()
+        timeout(time: 90, unit: 'MINUTES')
         buildDiscarder(logRotator(numToKeepStr: '10'))
     }
 
@@ -15,24 +27,50 @@ pipeline {
     }
 
     environment {
-        SCANNER_HOME   = tool 'sonar-scanner'
-        DOCKERHUB_USER = 'iamduy06'
-        IMAGE          = "${DOCKERHUB_USER}/zomato"
+        SCANNER_HOME = tool 'sonar-scanner'
+        IMAGE        = 'iamduy06/zomato' // đổi thì sửa cả k8s/ (base, overlays, policy Kyverno)
     }
 
     stages {
-        stage('Clean workspace') {
-            steps { cleanWs() }
+        stage('Checkout') {
+            steps {
+                cleanWs()
+                checkout scm
+                script {
+                    env.SOURCE_COMMIT = sh(script: 'git rev-parse HEAD', returnStdout: true).trim()
+                    // Số build + commit: không trùng, truy ngược được về mã nguồn
+                    env.IMAGE_TAG = "${env.BUILD_NUMBER}-${env.SOURCE_COMMIT.take(7)}"
+                }
+            }
         }
 
-        stage('Checkout from Git') {
-            steps { checkout scm }
+        stage('Secret Scan (Gitleaks)') {
+            steps {
+                sh '''docker run --rm -v "$WORKSPACE:/repo:ro" \
+                    -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' \
+                    zricethezav/gitleaks:v8.30.1 git /repo --redact --verbose --no-banner'''
+            }
+        }
+
+        stage('Install Dependencies') {
+            steps { sh 'npm ci --no-audit --no-fund' }
+        }
+
+        stage('Lint & Test') {
+            steps {
+                sh 'npm run lint:ci'
+                sh 'CI=true npm run test:ci'
+            }
         }
 
         stage('SonarQube Analysis') {
             steps {
-                withSonarQubeEnv('sonar-server') {
-                    sh '$SCANNER_HOME/bin/sonar-scanner'
+                // Bản Community không phân tích theo nhánh: PR dùng project riêng
+                // để không ghi đè kết quả của master.
+                withEnv(["SONAR_ARGS=${isRelease() ? '' : '-Dsonar.projectKey=zomato-pr -Dsonar.projectName=Zomato-PR'}"]) {
+                    withSonarQubeEnv('sonar-server') {
+                        sh '"$SCANNER_HOME/bin/sonar-scanner" $SONAR_ARGS'
+                    }
                 }
             }
         }
@@ -45,57 +83,67 @@ pipeline {
             }
         }
 
-        stage('Install Dependencies') {
-            steps { sh 'npm install' }
+        stage('Trivy FS Scan') {
+            steps {
+                // Báo cáo đầy đủ, gồm cả công cụ build (devDependencies): chỉ để theo dõi
+                sh 'trivy fs --scanners vuln --skip-dirs node_modules --include-dev-deps --severity HIGH,CRITICAL --format json -o trivyfs.json .'
+                sh 'trivy convert --format table -o trivyfs.txt trivyfs.json'
+                // Cổng chặn: thư viện chạy thật, đã có bản vá
+                sh 'trivy fs --scanners vuln --skip-dirs node_modules --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 .'
+            }
         }
 
-        stage('OWASP FS Scan') {
+        stage('Config Scan (Terraform, K8s, Dockerfile)') {
             steps {
-                dependencyCheck additionalArguments: '--scan ./ --disableYarnAudit --disableNodeAudit --format ALL',
+                sh 'trivy config --skip-dirs node_modules --severity HIGH,CRITICAL --ignorefile .trivyignore.yaml --exit-code 1 .'
+                sh 'bash scripts/validate-manifests.sh'
+            }
+        }
+
+        stage('OWASP Dependency-Check') {
+            when { expression { isRelease() } } // chạy lâu, chỉ báo cáo nên bỏ qua ở PR
+            steps {
+                dependencyCheck additionalArguments: '--scan ./package-lock.json --disableYarnAudit --disableNodeAudit --format ALL',
                                 odcInstallation: 'DP-Check',
                                 nvdCredentialsId: 'nvd-api-key'
                 dependencyCheckPublisher pattern: '**/dependency-check-report.xml'
             }
         }
 
-        stage('Trivy FS Scan') {
-            steps {
-                sh 'trivy fs --severity HIGH,CRITICAL --format json -o trivyfs.json . || true'
-                sh 'trivy fs --severity HIGH,CRITICAL . > trivyfs.txt || true'
-            }
-        }
-
-        stage('Docker Build & Push') {
-            steps {
-                script {
-                    withDockerRegistry(credentialsId: 'docker', toolName: 'docker') {
-                        sh "docker build -t ${IMAGE}:${BUILD_NUMBER} -t ${IMAGE}:latest ."
-                        sh "docker push ${IMAGE}:${BUILD_NUMBER}"
-                        sh "docker push ${IMAGE}:latest"
-                    }
-                }
-            }
+        stage('Docker Build') {
+            steps { sh 'docker build --pull -t "$IMAGE:$IMAGE_TAG" .' }
         }
 
         stage('Trivy Image Scan') {
             steps {
-                sh "trivy image --severity HIGH,CRITICAL --format json -o trivyimage.json ${IMAGE}:latest || true"
-                sh "trivy image --severity HIGH,CRITICAL ${IMAGE}:latest > trivy.txt || true"
+                sh 'trivy image --scanners vuln --severity HIGH,CRITICAL --format json -o trivyimage.json "$IMAGE:$IMAGE_TAG"'
+                sh 'trivy convert --format table -o trivy.txt trivyimage.json'
+                // Cổng chặn: chạy TRƯỚC khi push nên image lỗi không lên Docker Hub
+                sh 'trivy image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "$IMAGE:$IMAGE_TAG"'
             }
         }
 
-        stage('Deploy to container') {
+        stage('Push Image') {
+            when { expression { isRelease() } }
             steps {
-                sh 'docker rm -f zomato || true'
-                sh "docker run -d --name zomato --restart unless-stopped -p 3000:3000 ${IMAGE}:latest"
+                script {
+                    // Đẩy đúng image vừa quét, không build lại
+                    withDockerRegistry(credentialsId: 'docker', toolName: 'docker') {
+                        sh 'docker push "$IMAGE:$IMAGE_TAG"'
+                    }
+                    env.IMAGE_DIGEST = sh(
+                        script: '''docker inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$IMAGE:$IMAGE_TAG" | grep "^$IMAGE@" | head -n1 | cut -d@ -f2''',
+                        returnStdout: true).trim()
+                }
             }
         }
 
-        stage('Deploy to Kubernetes') {
+        stage('Update GitOps') {
+            when { expression { isRelease() } }
             steps {
-                sh 'kubectl apply -f k8s/'
-                sh "kubectl set image deployment/zomato-deployment zomato=${IMAGE}:${BUILD_NUMBER} -n zomato"
-                sh 'kubectl rollout status deployment/zomato-deployment -n zomato --timeout=120s'
+                withCredentials([gitUsernamePassword(credentialsId: 'github-token', gitToolName: 'Default')]) {
+                    sh 'bash scripts/release-gitops.sh'
+                }
             }
         }
     }
@@ -103,16 +151,25 @@ pipeline {
     post {
         always {
             archiveArtifacts artifacts: 'trivy*.txt, trivy*.json, dependency-check-report.*', allowEmptyArchive: true
+            sh 'docker rmi "$IMAGE:$IMAGE_TAG" || true; docker image prune -f || true'
         }
         success {
-            withCredentials([string(credentialsId: 'discord-webhook', variable: 'WEBHOOK')]) {
-                sh '''curl -s -H "Content-Type: application/json" -d "{\\"content\\":\\"THANH CONG: ${JOB_NAME} #${BUILD_NUMBER} - ${BUILD_URL}\\"}" "$WEBHOOK"'''
+            script {
+                notifyDiscord(isRelease()
+                    ? "THANH CONG: ${env.JOB_NAME} #${env.BUILD_NUMBER} - tag ${env.IMAGE_TAG}. Dev tu dong bo, prod cho SYNC tren Argo CD. ${env.BUILD_URL}"
+                    : "KIEM TRA DAT: ${env.JOB_NAME} #${env.BUILD_NUMBER} - ${env.BUILD_URL}")
             }
         }
         failure {
-            withCredentials([string(credentialsId: 'discord-webhook', variable: 'WEBHOOK')]) {
-                sh '''curl -s -H "Content-Type: application/json" -d "{\\"content\\":\\"THAT BAI: ${JOB_NAME} #${BUILD_NUMBER} - ${BUILD_URL}console\\"}" "$WEBHOOK"'''
-            }
+            script { notifyDiscord("THAT BAI: ${env.JOB_NAME} #${env.BUILD_NUMBER} - ${env.BUILD_URL}console") }
+        }
+    }
+}
+
+void notifyDiscord(String text) {
+    withCredentials([string(credentialsId: 'discord-webhook', variable: 'WEBHOOK')]) {
+        withEnv(["MESSAGE=${text}"]) {
+            sh 'curl -s --form-string "content=$MESSAGE" "$WEBHOOK" || true'
         }
     }
 }

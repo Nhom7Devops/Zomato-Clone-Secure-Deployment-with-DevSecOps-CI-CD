@@ -1,0 +1,11 @@
+# Các cảnh báo cấu hình được nhóm chấp nhận, kèm lý do. Thêm mục mới phải qua Pull Request.
+misconfigurations:
+  - id: AWS-0104
+    paths: ["terraform/main.tf", "terraform/k8s.tf"]
+    statement: >-
+      EC2 cần đi ra Internet để tải gói apt, image Docker, dữ liệu CVE và gọi GitHub, Discord.
+  - id: AWS-0107
+    paths: ["terraform/main.tf", "terraform/k8s.tf"]
+    statement: >-
+      Webhook GitHub và người xem demo truy cập từ IP bất kỳ. Giới hạn được bằng biến
+      allowed_cidr và ssh_cidr. Các trang quản trị trong cụm không mở cổng.
