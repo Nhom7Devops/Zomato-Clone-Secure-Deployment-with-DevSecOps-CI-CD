@@ -29,7 +29,7 @@ if ! k -n falco get secret falco-discord >/dev/null 2>&1; then
   k -n falco create secret generic falco-discord \
     --from-literal=webhook-url=https://discord.invalid/chua-cau-hinh
 fi
-# Secret ứng dụng tạo sẵn trong cụm
+# Secret ứng dụng tạm (ESO sẽ đồng bộ đè khi kết nối SSM Parameter Store)
 for app_ns in zomato-dev zomato-prod; do
   k create namespace "$app_ns" --dry-run=client -o yaml | k apply -f -
   if ! k -n "$app_ns" get secret zomato-db-secrets >/dev/null 2>&1; then

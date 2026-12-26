@@ -1,8 +1,4 @@
-# ---------------------------------------------------------------------------
-# EC2 thứ hai: k3s + Argo CD + ứng dụng + giám sát.
-# Tách khỏi máy CI (main.tf) để Jenkins/SonarQube không tranh RAM với cụm,
-# và để máy CI không giữ quyền truy cập Kubernetes.
-# ---------------------------------------------------------------------------
+# EC2 thứ hai chạy k3s, Argo CD, ứng dụng và giám sát; tách khỏi máy CI để tránh tranh RAM và quyền cụm.
 resource "aws_security_group" "k8s" {
   name        = "${var.project_name}-k8s-sg"
   description = "k3s node: app dev/prod and HTTPS. Admin UIs only via SSH tunnel"
@@ -45,6 +41,7 @@ resource "aws_instance" "k8s" {
   instance_type          = var.k8s_instance_type
   key_name               = aws_key_pair.this.key_name
   vpc_security_group_ids = [aws_security_group.k8s.id]
+  iam_instance_profile   = aws_iam_instance_profile.k8s_eso.name
 
   user_data = var.install_tools ? replace(templatefile("${path.module}/user_data_k8s.sh.tftpl", {
     repo_url      = var.repo_url
@@ -67,8 +64,7 @@ resource "aws_instance" "k8s" {
     Name = "${var.project_name}-k8s"
   }
 
-  # user_data chỉ chạy 1 lần lúc tạo máy: sửa script không được làm mất cụm đang chạy.
-  # Muốn dựng lại cụm: terraform apply -replace=aws_instance.k8s
+  # Sửa script không làm mất cụm; muốn dựng lại thì chạy terraform apply -replace=aws_instance.k8s
   lifecycle {
     ignore_changes = [ami, user_data]
   }
