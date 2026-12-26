@@ -18,11 +18,11 @@ replicas:
 # ghi tag và digest thật vào nhánh "gitops"; Argo CD đọc nhánh đó, không đọc master.
 images:
   - name: iamduy06/zomato
-    newTag: "13-ac2a616"
-    digest: "sha256:3456bae3b95566b89ea04a19bd3573bfd833944a163dbb38e96efe178f75b923"
+    newTag: "14-fd9bf17"
+    digest: "sha256:a2eb701d57a7e030c165d773b71625d52eb96545597e34fe05a14208e817dbd3"
   - name: iamduy06/zomato-api
-    newTag: "13-ac2a616"
-    digest: "sha256:25d9eefe29ababb1c19c13313e1d5aede8e3262333f9455fa095cae4456f8d00"
+    newTag: "14-fd9bf17"
+    digest: "sha256:36427954e746de840410294f62834efedfcffa20f112ba682b14ec17e32dda46"
 patches:
   - target:
       kind: Service
