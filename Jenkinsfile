@@ -88,11 +88,11 @@ pipeline {
 
         stage('Trivy FS Scan') {
             steps {
-                // Báo cáo đầy đủ, gồm cả công cụ build (devDependencies): chỉ để theo dõi
+                // Quét toàn bộ thư viện (kể cả devDependencies) sau khi chuyển sang Vite
                 sh 'trivy fs --scanners vuln --skip-dirs node_modules --include-dev-deps --severity HIGH,CRITICAL --format json -o trivyfs.json .'
                 sh 'trivy convert --format table -o trivyfs.txt trivyfs.json'
-                // Cổng chặn: thư viện chạy thật, đã có bản vá
-                sh 'trivy fs --scanners vuln --skip-dirs node_modules --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 .'
+                // Cổng chặn: toàn bộ thư viện đã có bản vá (kể cả công cụ build)
+                sh 'trivy fs --scanners vuln --skip-dirs node_modules --include-dev-deps --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 .'
             }
         }
 
@@ -131,6 +131,46 @@ pipeline {
         stage('Generate SBOM') {
             steps {
                 sh 'trivy image --format cyclonedx --output sbom.cdx.json "$IMAGE:$IMAGE_TAG"'
+            }
+        }
+
+        stage('DAST Scan (OWASP ZAP)') {
+            steps {
+                script {
+                    def dastNet = "zomato-dast-${env.BUILD_NUMBER}"
+                    def dastApp = "zomato-dast-app-${env.BUILD_NUMBER}"
+                    try {
+                        sh """
+                            rm -rf "\$WORKSPACE/zap-out"
+                            mkdir -p "\$WORKSPACE/zap-out"
+                            chmod 777 "\$WORKSPACE/zap-out"
+                            docker network create "${dastNet}"
+                            docker run -d --name "${dastApp}" --network "${dastNet}" \
+                                --read-only --tmpfs /tmp:size=32m --tmpfs /var/cache/nginx:size=32m \
+                                --cap-drop ALL --security-opt no-new-privileges \
+                                "\$IMAGE:\$IMAGE_TAG"
+                            for i in \$(seq 1 20); do
+                                if docker exec "${dastApp}" wget -q --spider http://127.0.0.1:3000/healthz; then
+                                    break
+                                fi
+                                sleep 1
+                            done
+                            # Chạy bằng user mặc định (zap, UID 1000) để ghi được /home/zap/zap.yaml
+                            docker run --rm --network "${dastNet}" \
+                                -v "\$WORKSPACE/zap-out:/zap/wrk:rw" \
+                                ghcr.io/zaproxy/zaproxy:stable zap-baseline.py \
+                                -t "http://${dastApp}:3000" \
+                                -r zap-report.html -J zap-report.json -I
+                            cp "\$WORKSPACE/zap-out/zap-report.html" "\$WORKSPACE/zap-out/zap-report.json" "\$WORKSPACE/"
+                        """
+                    } finally {
+                        sh """
+                            docker rm -f '${dastApp}' >/dev/null 2>&1 || true
+                            docker network rm '${dastNet}' >/dev/null 2>&1 || true
+                            rm -rf "\$WORKSPACE/zap-out" 2>/dev/null || docker run --rm -v "\$WORKSPACE:/w" alpine rm -rf /w/zap-out || true
+                        """
+                    }
+                }
             }
         }
 
@@ -175,7 +215,7 @@ pipeline {
 
     post {
         always {
-            archiveArtifacts artifacts: 'trivy*.txt, trivy*.json, sbom*.json, dependency-check-report.*', allowEmptyArchive: true
+            archiveArtifacts artifacts: 'trivy*.txt, trivy*.json, sbom*.json, zap-report.*, dependency-check-report.*', allowEmptyArchive: true
             sh 'docker rmi "$IMAGE:$IMAGE_TAG" || true; docker image prune -f || true'
         }
         success {
