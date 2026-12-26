@@ -2,11 +2,13 @@
 
 # dependencies
 /node_modules
+/backend/node_modules
 /.pnp
 .pnp.js
 
 # testing
 /coverage
+/backend/coverage
 
 # production
 /build
@@ -31,5 +33,6 @@ cosign.key
 /trivy*.txt
 /trivy*.json
 /sbom*.json
-/zap-report.*
+/zap-*.html
+/zap-*.json
 /dependency-check-report.*

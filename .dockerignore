@@ -6,7 +6,9 @@ dist
 *.key
 cosign.key
 sbom*.json
-zap-report.*
+zap-*.html
+zap-*.json
+backend
 dependency-check-report.*
 k8s
 terraform
