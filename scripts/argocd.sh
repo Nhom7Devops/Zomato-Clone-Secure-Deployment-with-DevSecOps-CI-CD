@@ -10,11 +10,11 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
 k() { k3s kubectl "$@"; }
 
-for ns in argocd monitoring; do
+for ns in argocd monitoring falco; do
   k create namespace "$ns" --dry-run=client -o yaml | k apply -f -
 done
 
-# --- Secret: tạo trong cụm, không nằm trong Git ---------------------------------
+# Secret: tạo sẵn trong cụm khi chưa dùng ESO
 if ! k -n monitoring get secret grafana-admin >/dev/null 2>&1; then
   k -n monitoring create secret generic grafana-admin \
     --from-literal=admin-user=admin --from-literal=admin-password="$(openssl rand -hex 12)"
@@ -24,8 +24,13 @@ if ! k -n monitoring get secret alertmanager-discord >/dev/null 2>&1; then
   k -n monitoring create secret generic alertmanager-discord \
     --from-literal=webhook-url=https://discord.invalid/chua-cau-hinh
 fi
+if ! k -n falco get secret falco-discord >/dev/null 2>&1; then
+  # Giá trị tạm để Falcosidekick khởi động; ghi URL thật bằng scripts/platform-secrets.sh
+  k -n falco create secret generic falco-discord \
+    --from-literal=webhook-url=https://discord.invalid/chua-cau-hinh
+fi
 
-# --- Địa chỉ EC2 CI cho Prometheus (IP nội bộ không đổi khi Stop/Start) ----------
+# Địa chỉ EC2 CI cho Prometheus (IP nội bộ giữ nguyên khi Stop/Start)
 k apply -f - <<EOF
 apiVersion: v1
 kind: Service
@@ -52,12 +57,11 @@ ports:
   - { name: node, port: 9100, protocol: TCP }
 EOF
 
-# --- Argo CD ---------------------------------------------------------------------
+# Argo CD
 k apply -n argocd --server-side --force-conflicts \
   -f "https://raw.githubusercontent.com/argoproj/argo-cd/${ARGOCD_VERSION}/manifests/install.yaml"
 
-# Health check cho Application: wave sau chỉ chạy khi wave trước thật sự Healthy.
-# timeout.reconciliation: hỏi Git mỗi 60 giây.
+# Health check để wave sau chờ wave trước Healthy; hỏi Git mỗi 60 giây
 patch="$(mktemp)"
 trap 'rm -f "$patch"' EXIT
 cat > "$patch" <<'EOF'
