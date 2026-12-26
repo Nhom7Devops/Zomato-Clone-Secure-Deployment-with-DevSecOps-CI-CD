@@ -5,6 +5,7 @@ namespace: zomato-prod
 resources:
   - ../../base
   - pdb.yaml
+  - hpa.yaml
 replicas:
   - name: zomato
     count: 2

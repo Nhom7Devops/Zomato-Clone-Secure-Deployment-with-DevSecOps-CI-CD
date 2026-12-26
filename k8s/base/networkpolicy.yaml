@@ -1,4 +1,4 @@
-# Tách mạng giữa dev và prod dù chạy chung cụm (k3s có sẵn bộ thực thi NetworkPolicy).
+# Tách mạng giữa dev và prod trong cùng cụm k3s.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -15,6 +15,9 @@ spec:
         - ipBlock:
             cidr: 0.0.0.0/0
             except: [10.42.0.0/16]
+        # Gateway cni0 của k3s cho Caddy và curl localhost:30080 sau SNAT
+        - ipBlock:
+            cidr: 10.42.0.1/32
         # Blackbox kiểm tra HTTP
         - namespaceSelector:
             matchLabels:
