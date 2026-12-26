@@ -1,0 +1,71 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "timezone": "Asia/Ho_Chi_Minh",
+  "schedule": ["before 6am on Monday"],
+  "prConcurrentLimit": 3,
+  "osvVulnerabilityAlerts": true,
+  "vulnerabilityAlerts": {
+    "enabled": true,
+    "labels": ["security"]
+  },
+  "packageRules": [
+    {
+      "description": "Gom các cập nhật devDependencies npm",
+      "matchManagers": ["npm"],
+      "matchDepTypes": ["devDependencies"],
+      "groupName": "npm devDependencies"
+    },
+    {
+      "description": "Gom các cập nhật Docker base image",
+      "matchDatasources": ["docker"],
+      "groupName": "docker images"
+    },
+    {
+      "description": "Gom các Helm chart trong k8s/argocd",
+      "matchFileNames": ["k8s/argocd/*.yaml"],
+      "groupName": "argocd helm charts"
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Theo dõi phiên bản ghim trong Jenkinsfile (Gitleaks)",
+      "managerFilePatterns": ["/^Jenkinsfile$/"],
+      "matchStrings": [
+        "zricethezav/gitleaks:v(?<currentValue>[0-9]+\\.[0-9]+\\.[0-9]+)"
+      ],
+      "datasourceTemplate": "docker",
+      "depNameTemplate": "zricethezav/gitleaks"
+    },
+    {
+      "customType": "regex",
+      "description": "Theo dõi phiên bản Helm chart trong k8s/argocd",
+      "managerFilePatterns": ["/^k8s/argocd/.*\\.yaml$/"],
+      "matchStrings": [
+        "repoURL:\\s*(?<registryUrl>https://\\S+)\\s+chart:\\s*(?<depName>\\S+)\\s+targetRevision:\\s*(?<currentValue>[0-9]+\\.[0-9]+\\.[0-9]+)"
+      ],
+      "datasourceTemplate": "helm"
+    },
+    {
+      "customType": "regex",
+      "description": "Theo dõi phiên bản Cosign trong scripts/cosign.sh",
+      "managerFilePatterns": ["/^scripts/cosign\\.sh$/"],
+      "matchStrings": [
+        "COSIGN_VERSION=\"\\$\\{COSIGN_VERSION:-(?<currentValue>[0-9]+\\.[0-9]+\\.[0-9]+)\\}\""
+      ],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "sigstore/cosign"
+    },
+    {
+      "customType": "regex",
+      "description": "Theo dõi phiên bản Argo CD trong scripts/argocd.sh",
+      "managerFilePatterns": ["/^scripts/argocd\\.sh$/"],
+      "matchStrings": [
+        "ARGOCD_VERSION=\"\\$\\{ARGOCD_VERSION:-v(?<currentValue>[0-9]+\\.[0-9]+\\.[0-9]+)\\}\""
+      ],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "argoproj/argo-cd"
+    }
+  ]
+}
