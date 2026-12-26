@@ -1,0 +1,21 @@
+# Giới hạn những gì các Application của ứng dụng được phép làm:
+# chỉ lấy từ repo của nhóm, chỉ triển khai vào 2 namespace của app.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: zomato
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  description: Ứng dụng Zomato (dev, prod)
+  sourceRepos:
+    - https://github.com/Nhom7Devops/Zomato-Clone-Secure-Deployment-with-DevSecOps-CI-CD.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: zomato-dev
+    - server: https://kubernetes.default.svc
+      namespace: zomato-prod
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace

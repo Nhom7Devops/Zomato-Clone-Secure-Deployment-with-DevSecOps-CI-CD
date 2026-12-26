@@ -1,0 +1,23 @@
+# Môi trường dev: Argo CD tự đồng bộ
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: zomato-dev
+resources:
+  - ../../base
+replicas:
+  - name: zomato
+    count: 1
+# Giá trị dưới đây chỉ là chỗ giữ. Khi phát hành, Jenkins (scripts/release-gitops.sh)
+# ghi tag và digest thật vào nhánh "gitops"; Argo CD đọc nhánh đó, không đọc master.
+images:
+  - name: iamduy06/zomato
+    newTag: "2-5ba0642"
+    digest: "sha256:2ba1e5c694acea2ee9ea1cb408648983dce7441da824c346d68c2557839fc0ce"
+patches:
+  - target:
+      kind: Service
+      name: zomato
+    patch: |-
+      - op: add
+        path: /spec/ports/0/nodePort
+        value: 30081

@@ -1,0 +1,12 @@
+# Gửi HTTP request tới app mỗi 30 giây, đo app có trả lời 2xx và mất bao lâu.
+fullnameOverride: blackbox
+resources:
+  requests: { cpu: 10m, memory: 24Mi }
+  limits: { memory: 64Mi }
+config:
+  modules:
+    http_2xx:
+      prober: http
+      timeout: 5s
+      http:
+        preferred_ip_protocol: ip4

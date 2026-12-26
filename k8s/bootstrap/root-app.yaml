@@ -1,0 +1,26 @@
+# Application gốc (app of apps). Chỉ áp dụng tay 1 lần (scripts/argocd.sh),
+# mọi Application khác do Argo CD sinh ra từ thư mục k8s/argocd trên nhánh gitops.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/Nhom7Devops/Zomato-Clone-Secure-Deployment-with-DevSecOps-CI-CD.git
+    targetRevision: gitops
+    path: k8s/argocd
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 5
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 5m

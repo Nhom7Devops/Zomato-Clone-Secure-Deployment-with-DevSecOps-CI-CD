@@ -1,0 +1,81 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: zomato-alerts
+spec:
+  groups:
+    - name: ung-dung
+      rules:
+        - alert: ZomatoProdDown
+          expr: kube_deployment_status_replicas_available{namespace="zomato-prod", deployment="zomato"} == 0
+          for: 2m
+          labels: { severity: critical }
+          annotations:
+            summary: Không còn Pod nào sẵn sàng ở zomato-prod.
+        - alert: ZomatoDevDown
+          expr: kube_deployment_status_replicas_available{namespace="zomato-dev", deployment="zomato"} == 0
+          for: 2m
+          labels: { severity: warning }
+          annotations:
+            summary: Không còn Pod nào sẵn sàng ở zomato-dev.
+        # Pod báo Ready nhưng HTTP vẫn lỗi. Có điều kiện "> 0" để không báo trùng với
+        # 2 luật trên, và không báo khi prod chưa được SYNC lần đầu.
+        - alert: ZomatoHttpFailed
+          expr: |
+            probe_success{job="zomato-http"} == 0
+              and on (target_namespace)
+            label_replace(kube_deployment_status_replicas_available{namespace=~"zomato-.*"} > 0,
+              "target_namespace", "$1", "namespace", "(.*)")
+          for: 2m
+          labels: { severity: critical }
+          annotations:
+            summary: 'Pod ở {{ $labels.target_namespace }} đang chạy nhưng không trả lời HTTP 2xx.'
+        - alert: ZomatoSlow
+          expr: avg by (target_namespace) (avg_over_time(probe_duration_seconds{job="zomato-http"}[5m])) > 0.5 and on (target_namespace) probe_success{job="zomato-http"} == 1
+          for: 10m
+          labels: { severity: warning }
+          annotations:
+            summary: 'Thời gian phản hồi của {{ $labels.target_namespace }} là {{ $value | humanizeDuration }} (ngưỡng 500ms).'
+        - alert: PodCrashLooping
+          expr: increase(kube_pod_container_status_restarts_total{namespace=~"zomato-.*|monitoring|argocd|kyverno"}[15m]) > 3
+          for: 5m
+          labels: { severity: warning }
+          annotations:
+            summary: 'Pod {{ $labels.namespace }}/{{ $labels.pod }} khởi động lại hơn 3 lần trong 15 phút.'
+        - alert: PodMemoryHigh
+          expr: |
+            max by (namespace, pod, container) (container_memory_working_set_bytes{namespace=~"zomato-.*|monitoring", container!=""})
+              /
+            max by (namespace, pod, container) (kube_pod_container_resource_limits{resource="memory"}) > 0.85
+          for: 5m
+          labels: { severity: warning }
+          annotations:
+            summary: 'Container {{ $labels.namespace }}/{{ $labels.pod }} dùng {{ $value | humanizePercentage }} giới hạn RAM.'
+    - name: may-chu
+      rules:
+        - alert: NodeMemoryLow
+          expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.10
+          for: 5m
+          labels: { severity: warning }
+          annotations:
+            summary: 'Máy {{ $labels.instance }} chỉ còn {{ $value | humanizePercentage }} RAM.'
+        - alert: NodeDiskLow
+          expr: node_filesystem_avail_bytes{mountpoint="/", fstype!~"tmpfs|overlay"} / node_filesystem_size_bytes{mountpoint="/", fstype!~"tmpfs|overlay"} < 0.15
+          for: 10m
+          labels: { severity: warning }
+          annotations:
+            summary: 'Ổ / của máy {{ $labels.instance }} chỉ còn trống {{ $value | humanizePercentage }}.'
+    - name: ci-cd
+      rules:
+        - alert: JenkinsDown
+          expr: up{job="jenkins"} == 0
+          for: 5m
+          labels: { severity: warning }
+          annotations:
+            summary: Prometheus không lấy được metrics từ Jenkins (Jenkins tắt hoặc thiếu plugin Prometheus metrics).
+        - alert: ArgoAppDegraded
+          expr: argocd_app_info{health_status="Degraded"} == 1
+          for: 5m
+          labels: { severity: warning }
+          annotations:
+            summary: 'Application {{ $labels.name }} trên Argo CD ở trạng thái Degraded.'
