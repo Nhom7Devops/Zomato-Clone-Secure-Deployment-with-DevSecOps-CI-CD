@@ -181,7 +181,7 @@ Cụm:      kube-state-metrics, Node Exporter, Argo CD -----+-> Prometheus -> Al
 | k3s | [kết quả `kubectl version` trên máy Kubernetes] |
 | Argo CD | 3.6.7 |
 | Kyverno (chart) | 3.10.0 |
-| Falco (chart) | 4.21.3 (`modern_ebpf` + Falcosidekick) |
+| Falco (chart) | 9.2.2 (`modern_ebpf` + Falcosidekick) |
 | External Secrets Operator (chart) | 3.0.0 (`external-secrets.io/v1`) |
 | kube-prometheus-stack (chart) | 96.10.0 |
 | Loki / Alloy (chart) | 3.7.11 / 1.17.0 |
