@@ -49,6 +49,12 @@ spec:
             readOnlyRootFilesystem: true
             capabilities:
               drop: ["ALL"]
+          # Pod cũ chờ 10 giây rồi mới tắt, để Kubernetes kịp ngừng chuyển request tới nó.
+          # Thiếu bước này, đo thực tế có 2/1247 request bị treo khi cập nhật prod.
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 10
           livenessProbe:
             httpGet:
               path: /
