@@ -12,7 +12,7 @@ check() {
     -schema-location default -schema-location "$CRDS" -
 }
 
-for dir in overlays/dev overlays/prod platform/monitoring/config platform/logging/loki; do
+for dir in overlays/dev overlays/prod platform/monitoring/config platform/logging/loki platform/tracing/tempo; do
   echo ">> k8s/$dir"
   render "$dir" | check
 done

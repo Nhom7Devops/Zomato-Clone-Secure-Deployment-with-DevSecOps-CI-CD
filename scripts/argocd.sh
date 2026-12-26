@@ -29,6 +29,20 @@ if ! k -n falco get secret falco-discord >/dev/null 2>&1; then
   k -n falco create secret generic falco-discord \
     --from-literal=webhook-url=https://discord.invalid/chua-cau-hinh
 fi
+# Secret ứng dụng tạo sẵn trong cụm
+for app_ns in zomato-dev zomato-prod; do
+  k create namespace "$app_ns" --dry-run=client -o yaml | k apply -f -
+  if ! k -n "$app_ns" get secret zomato-db-secrets >/dev/null 2>&1; then
+    db_pass="$(openssl rand -hex 16)"
+    k -n "$app_ns" create secret generic zomato-db-secrets \
+      --from-literal=postgres-db=zomato \
+      --from-literal=postgres-user=zomato \
+      --from-literal=postgres-password="$db_pass"
+    k -n "$app_ns" create secret generic zomato-api-secrets \
+      --from-literal=database-url="postgres://zomato:${db_pass}@zomato-db:5432/zomato" \
+      --from-literal=jwt-secret="$(openssl rand -hex 32)"
+  fi
+done
 
 # Địa chỉ EC2 CI cho Prometheus (IP nội bộ giữ nguyên khi Stop/Start)
 k apply -f - <<EOF

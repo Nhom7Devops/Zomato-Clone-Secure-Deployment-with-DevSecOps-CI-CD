@@ -1,4 +1,4 @@
-# Xác thực chữ ký Cosign cho iamduy06/zomato.
+# Xác thực chữ ký Cosign cho iamduy06/zomato và iamduy06/zomato-api.
 # Mặc định Audit. Khi bật Enforce: sinh key bằng cosign generate-key-pair, nạp cosign-key
 # và cosign-password vào Jenkins Credentials, dán cosign.pub vào đây rồi đổi sang Enforce.
 apiVersion: kyverno.io/v1
@@ -24,6 +24,8 @@ spec:
         - imageReferences:
             - "iamduy06/zomato*"
             - "docker.io/iamduy06/zomato*"
+            - "iamduy06/zomato-api*"
+            - "docker.io/iamduy06/zomato-api*"
           verifyDigest: true
           mutateDigest: false
           required: true
