@@ -111,7 +111,9 @@ pipeline {
         }
 
         stage('Docker Build') {
-            steps { sh 'docker build --pull -t "$IMAGE:$IMAGE_TAG" .' }
+            // --no-cache: nếu dùng lại cache, "apk upgrade" trong Dockerfile không chạy
+            // và image giữ nguyên các gói cũ đã có lỗ hổng
+            steps { sh 'docker build --pull --no-cache -t "$IMAGE:$IMAGE_TAG" .' }
         }
 
         stage('Trivy Image Scan') {
