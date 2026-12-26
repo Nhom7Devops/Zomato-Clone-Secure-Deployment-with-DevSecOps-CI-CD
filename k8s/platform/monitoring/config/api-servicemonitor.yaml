@@ -1,0 +1,16 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: zomato-api
+spec:
+  namespaceSelector:
+    matchNames:
+      - zomato-dev
+      - zomato-prod
+  selector:
+    matchLabels:
+      app: zomato-api
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 30s

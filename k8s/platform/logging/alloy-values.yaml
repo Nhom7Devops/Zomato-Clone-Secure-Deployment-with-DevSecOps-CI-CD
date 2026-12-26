@@ -17,7 +17,7 @@ alloy:
       discovery.kubernetes "pods" {
         role = "pod"
         namespaces {
-          names = ["zomato-dev", "zomato-prod", "argocd", "kyverno"]
+          names = ["zomato-dev", "zomato-prod", "argocd", "kyverno", "falco"]
         }
       }
 

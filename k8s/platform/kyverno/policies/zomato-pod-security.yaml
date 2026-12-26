@@ -1,13 +1,11 @@
-# Chính sách cho mọi Pod trong zomato-dev và zomato-prod. Vi phạm bị CHẶN (Deny)
-# ngay lúc tạo, đồng thời ghi vào PolicyReport: kubectl get policyreport -A
+# Chính sách Pod cho zomato-dev và zomato-prod, ghi log vào PolicyReport.
 apiVersion: policies.kyverno.io/v1
 kind: ValidatingPolicy
 metadata:
   name: zomato-pod-security
 spec:
   validationActions: [Deny]
-  # Kyverno lỗi/khởi động lại thì không khóa cả cụm 1 node. Đánh đổi: trong lúc
-  # Kyverno không chạy, Pod vi phạm có thể lọt qua (vẫn hiện trong PolicyReport sau đó).
+  # Tránh khóa cụm 1 node khi Kyverno khởi động lại
   failurePolicy: Ignore
   matchConstraints:
     namespaceSelector:
@@ -24,10 +22,11 @@ spec:
     - name: containers
       expression: object.spec.containers + object.spec.?initContainers.orValue([])
   validations:
-    - message: Image phải lấy từ iamduy06/zomato do pipeline phát hành.
+    - message: Image phải là iamduy06/zomato, iamduy06/zomato-api hoặc postgres:17-alpine.
       expression: >-
         variables.containers.all(c,
-          c.image.matches('^(docker[.]io/)?iamduy06/zomato[:@].+$'))
+          c.image.matches('^(docker[.]io/)?iamduy06/zomato(-api)?[:@].+$') ||
+          c.image.matches('^(docker[.]io/(library/)?)?postgres:17-alpine$'))
     - message: Image phải có tag tường minh (không dùng latest) hoặc digest.
       expression: >-
         variables.containers.all(c,
