@@ -98,8 +98,8 @@ grafana:
     nodePort: 30301
   defaultDashboardsEnabled: false
   resources:
-    requests: { cpu: 50m, memory: 128Mi }
-    limits: { memory: 384Mi }
+    requests: { cpu: 50m, memory: 256Mi }
+    limits: { memory: 640Mi } # đo thực tế khoảng 330-360Mi
   additionalDataSources:
     - name: Loki
       uid: loki
