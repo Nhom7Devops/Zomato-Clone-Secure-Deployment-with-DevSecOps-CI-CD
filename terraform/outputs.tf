@@ -81,3 +81,8 @@ output "https_urls" {
     app_dev  = "https://dev.${local.domain}"
   }
 }
+
+output "ssm_parameter_paths" {
+  description = "Đường dẫn SSM Parameter Store (Standard Tier - miễn phí) để nạp SecureString JSON cho ESO"
+  value       = local.ssm_parameter_paths
+}
