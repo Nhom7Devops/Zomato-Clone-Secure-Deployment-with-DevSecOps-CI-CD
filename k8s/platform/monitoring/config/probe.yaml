@@ -27,33 +27,3 @@ spec:
     staticConfig:
       static: [http://zomato.zomato-prod.svc:3000]
       labels: { target_namespace: zomato-prod }
----
-apiVersion: monitoring.coreos.com/v1
-kind: Probe
-metadata:
-  name: zomato-api-dev
-spec:
-  jobName: zomato-api-http
-  interval: 30s
-  module: http_2xx
-  prober:
-    url: blackbox.monitoring.svc:9115
-  targets:
-    staticConfig:
-      static: [http://zomato-api.zomato-dev.svc:4000/healthz]
-      labels: { target_namespace: zomato-dev }
----
-apiVersion: monitoring.coreos.com/v1
-kind: Probe
-metadata:
-  name: zomato-api-prod
-spec:
-  jobName: zomato-api-http
-  interval: 30s
-  module: http_2xx
-  prober:
-    url: blackbox.monitoring.svc:9115
-  targets:
-    staticConfig:
-      static: [http://zomato-api.zomato-prod.svc:4000/healthz]
-      labels: { target_namespace: zomato-prod }
