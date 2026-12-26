@@ -22,6 +22,12 @@
       "groupName": "docker images"
     },
     {
+      "description": "Gom các cập nhật npm backend API",
+      "matchManagers": ["npm"],
+      "matchFileNames": ["backend/package.json"],
+      "groupName": "backend npm dependencies"
+    },
+    {
       "description": "Gom các Helm chart trong k8s/argocd",
       "matchFileNames": ["k8s/argocd/*.yaml"],
       "groupName": "argocd helm charts"

@@ -1,0 +1,96 @@
+jenkins:
+  systemMessage: "Zomato DevSecOps CI Server (managed by Jenkins Configuration as Code)"
+  numExecutors: 1
+  mode: NORMAL
+  scmCheckoutRetryCount: 2
+
+unclassified:
+  location:
+    url: "${JENKINS_PUBLIC_URL:-http://localhost:8080/}"
+  prometheusConfiguration:
+    path: "prometheus"
+    useAuthenticatedEndpoint: false
+  sonarGlobalConfiguration:
+    buildWrapperEnabled: true
+    installations:
+      - name: "sonar-server"
+        serverUrl: "${SONARQUBE_URL:-http://localhost:9000}"
+        credentialsId: "Sonar-token"
+        triggers:
+          skipScmCause: false
+          skipUpstreamCause: false
+
+tool:
+  jdk:
+    installations:
+      - name: "jdk17"
+        properties:
+          - installSource:
+              installers:
+                - adoptOpenJdkInstaller:
+                    id: "jdk-17.0.14+7"
+  nodejs:
+    installations:
+      - name: "node16"
+        properties:
+          - installSource:
+              installers:
+                - nodeJSInstaller:
+                    id: "16.20.2"
+                    npmPackagesRefreshHours: 72
+  sonarRunnerInstallation:
+    installations:
+      - name: "sonar-scanner"
+        properties:
+          - installSource:
+              installers:
+                - sonarRunnerInstaller:
+                    id: "6.2.1.4610"
+  dependencyCheck:
+    installations:
+      - name: "DP-Check"
+        properties:
+          - installSource:
+              installers:
+                - dependencyCheckInstaller:
+                    id: "13.0.0"
+  dockerTool:
+    installations:
+      - name: "docker"
+        home: "/usr"
+
+jobs:
+  - script: >
+      multibranchPipelineJob('zomato-pipeline') {
+        displayName('Zomato Clone DevSecOps Pipeline')
+        branchSources {
+          branchSource {
+            source {
+              github {
+                id('zomato-github')
+                repoOwner('Nhom7Devops')
+                repository('Zomato-Clone-Secure-Deployment-with-DevSecOps-CI-CD')
+                credentialsId('github-token')
+                traits {
+                  gitHubBranchDiscovery {
+                    strategyId(1)
+                  }
+                  gitHubPullRequestDiscovery {
+                    strategyId(2)
+                  }
+                }
+              }
+            }
+          }
+        }
+        factory {
+          workflowBranchProjectFactory {
+            scriptPath('Jenkinsfile')
+          }
+        }
+        orphanedItemStrategy {
+          discardOldItems {
+            numToKeep(10)
+          }
+        }
+      }
