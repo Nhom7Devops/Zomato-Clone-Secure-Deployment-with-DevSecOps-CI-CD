@@ -8,6 +8,12 @@ import CTA from "./components/CTA/CTA";
 import AccContainer from "./components/AccContainer/AccContainer";
 import Accordian from "./components/Accordian/Accordian";
 import Footer from "./components/Footer/Footer";
+import Restaurants from "./components/Restaurants/Restaurants";
+import { vi } from "vitest";
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 test("Header: hiển thị tiêu đề, ô tìm kiếm, chọn thành phố và mở/đóng menu bên", async () => {
   const user = userEvent.setup();
@@ -97,4 +103,100 @@ test("Footer: hiển thị thông tin bản quyền và các bộ chọn ngôn n
   expect(screen.getByText("ZOMAVERSE")).toBeInTheDocument();
   expect(screen.getByText(/Zomato™ Ltd\. All rights reserved\./i)).toBeInTheDocument();
   expect(screen.getAllByRole("combobox")).toHaveLength(2);
+});
+
+test("Restaurants: lọc nhà hàng, xem menu, đăng nhập và đặt đơn", async () => {
+  const user = userEvent.setup();
+  globalThis.fetch = vi.fn(async (url, options) => {
+    if (String(url).startsWith("/api/restaurants?")) {
+      return {
+        ok: true,
+        json: async () => ({
+          restaurants: [
+            {
+              id: 1,
+              name: "Pho Hoa Pasteur",
+              city: "Ho Chi Minh City",
+              cuisine: "Vietnamese",
+              rating: 4.7,
+              delivery_time_min: 25,
+              price_for_two: 180000,
+            },
+          ],
+        }),
+      };
+    }
+    if (String(url) === "/api/restaurants") {
+      return {
+        ok: true,
+        json: async () => ({
+          restaurants: [
+            {
+              id: 1,
+              name: "Pho Hoa Pasteur",
+              city: "Ho Chi Minh City",
+              cuisine: "Vietnamese",
+              rating: 4.7,
+              delivery_time_min: 25,
+              price_for_two: 180000,
+            },
+          ],
+        }),
+      };
+    }
+    if (String(url) === "/api/restaurants/1/menu") {
+      return {
+        ok: true,
+        json: async () => ({
+          items: [{ id: 10, name: "Pho Dac Biet", price: 85000 }],
+        }),
+      };
+    }
+    if (String(url) === "/api/auth/login" && options?.method === "POST") {
+      return {
+        ok: true,
+        json: async () => ({
+          token: "jwt-token",
+          user: { id: 1, name: "Duy" },
+        }),
+      };
+    }
+    if (String(url) === "/api/orders" && options?.method === "POST") {
+      return {
+        ok: true,
+        json: async () => ({
+          order: { id: 42, total_amount: 85000 },
+        }),
+      };
+    }
+    return { ok: false, json: async () => ({ error: "not found" }) };
+  });
+
+  render(<Restaurants />);
+  expect(await screen.findByText("Pho Hoa Pasteur")).toBeInTheDocument();
+
+  await user.selectOptions(screen.getByLabelText("Filter by city"), "Ho Chi Minh City");
+  await user.type(screen.getByPlaceholderText("Search dish or cuisine"), "Pho");
+  await user.click(await screen.findByRole("button", { name: "View Menu" }));
+  expect(await screen.findByText(/Pho Dac Biet/)).toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: "Add" }));
+  await user.type(screen.getByPlaceholderText("Account email"), "duy@example.com");
+  await user.type(screen.getByPlaceholderText("Password"), "Password123!");
+  await user.click(screen.getByRole("button", { name: "Sign In" }));
+  expect(await screen.findByText(/Signed in: Duy/)).toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: "Place Order" }));
+  expect(await screen.findByText(/Order #42 placed/)).toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: "Close" }));
+  expect(screen.queryByText(/– Menu/)).not.toBeInTheDocument();
+});
+
+test("Restaurants: hiển thị trạng thái offline khi API không khả dụng", async () => {
+  globalThis.fetch = vi.fn().mockRejectedValue(new Error("offline"));
+  render(<Restaurants />);
+  expect(
+    await screen.findByText(/Live ordering API is currently offline/i),
+  ).toBeInTheDocument();
 });

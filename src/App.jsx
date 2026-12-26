@@ -7,12 +7,14 @@ import CTA from "./components/CTA/CTA";
 import Cities from "./components/Cities/Cities";
 import Collection from "./components/Collections/Collection";
 import Card from "./components/Card/Card";
+import Restaurants from "./components/Restaurants/Restaurants";
 
 function App() {
   return (
     <div className="App">
       <Header />
       <Card />
+      <Restaurants />
       <Collection />
       <Cities />
       <CTA />

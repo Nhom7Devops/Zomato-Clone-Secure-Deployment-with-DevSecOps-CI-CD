@@ -1,0 +1,158 @@
+.restaurants {
+  max-width: 1100px;
+  margin: 40px auto;
+  padding: 0 20px;
+
+  .restaurantsHeader {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 20px;
+
+    h2 {
+      font-size: 1.8rem;
+      color: #1c1c1c;
+    }
+
+    p {
+      color: #696969;
+      font-size: 0.95rem;
+    }
+  }
+
+  .restaurantsFilters {
+    display: flex;
+    gap: 10px;
+
+    select,
+    input {
+      padding: 8px 12px;
+      border: 1px solid #d0d0d0;
+      border-radius: 6px;
+      font-size: 0.95rem;
+    }
+  }
+
+  .restaurantsStatus {
+    color: #555;
+    padding: 12px 0;
+    font-size: 0.95rem;
+  }
+
+  .restaurantsGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 16px;
+  }
+
+  .restaurantCard {
+    border: 1px solid #e5e5e5;
+    border-radius: 10px;
+    padding: 16px;
+    background: #fff;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+
+    .restaurantTop {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+
+      h3 {
+        font-size: 1.1rem;
+        color: #1c1c1c;
+      }
+
+      .rating {
+        background: #24963f;
+        color: #fff;
+        font-size: 0.85rem;
+        padding: 2px 8px;
+        border-radius: 6px;
+      }
+    }
+
+    .meta {
+      color: #696969;
+      font-size: 0.9rem;
+    }
+
+    button {
+      margin-top: auto;
+      padding: 8px 12px;
+      background: #ef4f5f;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+  }
+
+  .orderPanel {
+    margin-top: 24px;
+    padding: 20px;
+    border: 1px solid #e5e5e5;
+    border-radius: 10px;
+    background: #fafafa;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 24px;
+
+    .menuHead,
+    .menuRow {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 0;
+      border-bottom: 1px solid #eee;
+    }
+
+    button {
+      padding: 6px 12px;
+      background: #ef4f5f;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .linkBtn {
+      background: transparent;
+      color: #ef4f5f;
+      padding: 0;
+    }
+
+    .authForm,
+    .signedInBox {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 10px;
+
+      input {
+        padding: 8px 10px;
+        border: 1px solid #d0d0d0;
+        border-radius: 6px;
+      }
+
+      .authTabs {
+        display: flex;
+        gap: 8px;
+
+        button {
+          background: #e5e5e5;
+          color: #222;
+          &.active {
+            background: #1c1c1c;
+            color: #fff;
+          }
+        }
+      }
+    }
+  }
+}
