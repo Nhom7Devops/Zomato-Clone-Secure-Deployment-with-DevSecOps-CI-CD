@@ -2,11 +2,13 @@ import React from "react";
 import "./Footer.scss";
 import App from "../../assets/images/App-Store.png";
 import Phone from "../../assets/images/Google-Play.png";
-import LinkedInIcon from "@mui/icons-material/LinkedIn";
-import InstagramIcon from "@mui/icons-material/Instagram";
-import TwitterIcon from "@mui/icons-material/Twitter";
-import YouTubeIcon from "@mui/icons-material/YouTube";
-import FacebookIcon from "@mui/icons-material/Facebook";
+import {
+  LinkedIn as LinkedInIcon,
+  Instagram as InstagramIcon,
+  Twitter as TwitterIcon,
+  YouTube as YouTubeIcon,
+  Facebook as FacebookIcon,
+} from "@mui/icons-material";
 
 const Footer = () => {
   return (

@@ -1,7 +1,9 @@
 import React, { useState } from "react";
 import "./Accordin.scss";
-import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
-import KeyboardArrowUpIcon from "@mui/icons-material/KeyboardArrowUp";
+import {
+  KeyboardArrowDown as KeyboardArrowDownIcon,
+  KeyboardArrowUp as KeyboardArrowUpIcon,
+} from "@mui/icons-material";
 
 const Accordian = ({ question }) => {
   const [open, setOpen] = useState(false);
