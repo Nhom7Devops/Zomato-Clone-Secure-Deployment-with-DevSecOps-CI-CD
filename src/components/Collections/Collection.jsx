@@ -1,6 +1,6 @@
 import React from "react";
 import "./Collection.scss";
-import ArrowRightIcon from "@mui/icons-material/ArrowRight";
+import { ArrowRight as ArrowRightIcon } from "@mui/icons-material";
 import collection1 from "../../assets/images/collection1.webp";
 import collection2 from "../../assets/images/collection2.webp";
 import collection3 from "../../assets/images/collection3.webp";
