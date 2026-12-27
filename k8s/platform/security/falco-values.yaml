@@ -37,9 +37,7 @@ customRules:
       desc: Phát hiện mở shell tương tác hoặc chạy shell lạ bên trong Pod của Zomato.
       condition: >
         spawned_process and container and zomato_namespace and
-        proc.name in (sh, bash, ash, dash, zsh) and
-        not (container.name = postgres and proc.cmdline contains "pg_isready") and
-        not (container.name = pg-dump and proc.cmdline contains "pg_dump")
+        proc.name in (sh, bash, ash, dash, zsh)
       output: >
         Shell opened in Zomato pod (ns=%k8s.ns.name pod=%k8s.pod.name
         user=%user.name command=%proc.cmdline image=%container.image.repository)
@@ -50,8 +48,7 @@ customRules:
       desc: Phát hiện đọc file nhạy cảm (/etc/passwd, /etc/shadow) trong Pod của Zomato.
       condition: >
         open_read and container and zomato_namespace and
-        fd.name in (/etc/passwd, /etc/shadow) and
-        not (fd.name = /etc/passwd and proc.name in ("runc:[1:CHILD]", "runc:[2:INIT]", pg_isready, pg_dump))
+        fd.name in (/etc/passwd, /etc/shadow)
       output: >
         Sensitive file read in Zomato pod (ns=%k8s.ns.name pod=%k8s.pod.name
         user=%user.name file=%fd.name proc=%proc.name)
